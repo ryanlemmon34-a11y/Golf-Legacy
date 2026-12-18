@@ -307,7 +307,10 @@ class Guards(unittest.TestCase):
 
     def test_command_identity_is_required(self):
         srv = Server(self)
-        start_and_reach_the_plan(self, srv)
+        pl = start_and_reach_the_plan(self, srv)
+        self.assertNotIn('action="/career/advance"', srv.get('/career'))
+        srv.post('/career/plan', dict(fields(pl, '/career/plan'), w1='rest', w2='rest', w3='rest', w4='rest',
+                                      selected='accept', qualifying='skip'))
         page = srv.get('/career')
         adv, end = fields(page, '/career/advance'), dict(fields(page, '/career/end'), confirm='yes')
         car = srv.session().season.career

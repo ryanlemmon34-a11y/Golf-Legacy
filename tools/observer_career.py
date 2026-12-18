@@ -143,49 +143,137 @@ def career_page(w, q):
     latest = recaps[0] if recaps else None
     state = ('Your career' if v['status'] == 'active' else 'Choosing your next golfer' if v['status'] == 'choosing'
              else f'under AI control since {esc(wk(*v["ended"]))}' if v.get('ended') else 'Career history')
-    from observer_career_progress import panels as progress_panels
-    from observer_career_cycle import panel as cycle_panel
-    from observer_career_legacy import panels as legacy_panels
-    from observer_career_context import summary as season_summary, panels as context_panels, entry_ledger
-    from observer_calendar import period_strip
     from observer_career_yearend import panel as annual_panel, history as stint_history
-    annual = annual_panel(w, v)
+    from observer_career_context import summary, panels, entry_ledger
+    import observer_career_progress as progress
+    from observer_career_legacy import panels as legacy
     from clubhouse import landscape
-    hero = (f'<section class="career-hero">{landscape()}<div><div class="eyebrow">{state} · {y} season</div>'
-            f'<h2>{esc(g["name"])}</h2><p>{esc(g["country"])} · Age {g["age"]} · {esc(g["tour"])}'
-            f' · {esc(g["status"].title())}</p><a href="/golfer/{g["id"]}">Full player profile ↗</a>{season_summary(v)}</div>'
-            f'<div class="career-overall"><span>Overall</span><strong>{g["overall"]:.1f}</strong>'
-            '<small>Current ability · 0–100</small></div></section>')
-    navigation = ('<div class="career-nav"><a href="#period-review">Period review</a><a href="#career-plan">Next period</a>'
-                  '<a href="#career-calendar">Calendar &amp; rights</a><a href="#career-attributes">Attributes</a><a href="#career-inbox">Inbox</a></div>')
-    inbox = '<section id="career-inbox" class="career-panel">' + decisions_card(w, v) + notices_card(v) + '</section>'
-    priority = ''
-    if v['pending']:
-        priority = (f'<a class="action-line" href="#career-inbox">Review decisions ({len(v["pending"])}) →</a>'
-                    + inbox)
-        inbox = ''
-    elif v['status'] == 'active' and v['plannable'] and not annual:
-        py, start = v['plannable'][0]
-        priority = (f'<a class="action-line" href="/career/plan?block={py}-{start}">'
-                    f'Plan weeks {start}–{min(52, start + 3)}   →</a>')
-    start = min(49, ((week-1)//4)*4+1)
-    period = (start-1)//4+1
-    outlook = ''
-    if v['status'] == 'active' and not annual:
-        outlook = (f'<h2>Period {period} <span class="muted">/ 13</span></h2>'
-                   + period_strip(v, y, start)
-                   + f'<a href="/calendar?year={y}&amp;period={period}">All events this period →</a>'
-                   + (f' · <a href="/calendar?year={y}&amp;period={period+1}">Look ahead four weeks →</a>' if period < 13 else ''))
-    body = (STYLE + '<div class="career-hub">' + hero + priority + navigation + outlook + entry_ledger(v)
-            + annual + cycle_panel(v, recaps) + '<div class="career-dashboard"><div class="career-main">' + recap_card(v)
-            + '<section id="career-plan" class="career-panel">' + ('<h2>Next season planning</h2><p>Complete the season-transition choices above before making your next weekly plan.</p>' if annual else plan_card(w, v))
-            + (advance_card(w, v) if v['status'] == 'active' and not v.get('year_end') else '') + '</section></div>'
-            + '<aside class="career-aside">' + readiness_card(v) + support_card(g) + inbox + '</aside></div>'
-            + context_panels(v) + progress_panels(w,v) + legacy_panels(v) + '<section id="career-attributes" class="career-panel">' + golfer_card(g, latest) + '</section>'
-            + '<details class="career-details"><summary>Career details &amp; hand control back</summary>'
-            + f'<p>Started {esc(wk(*v["started"]))}. Current date: {esc(wk(y, week))}.</p>'
-            + stint_history(v) + end_card(w, v) + scope_note() + '</details></div>')
-    return 'Career', body
+
+    tabs = [('home','Today'), ('entries','Schedule & entries'), ('results','Results'),
+            ('player','My golfer'), ('team','Team & finances'), ('log','Career log')]
+    tab = (q.get('tab') or ['home'])[0]
+    if tab not in dict(tabs):
+        tab = 'home'
+    hero = (f'<section class="career-hero">{landscape()}<div><div class="eyebrow">{state} · Week {week} · {y}</div>'
+            f'<h2><a href="/golfer/{g["id"]}">{esc(g["name"])}</a></h2>'
+            f'<p>{esc(g["country"])} · Age {g["age"]} · {esc(g["tour"])} · {esc(g["status"].title())} · {g["overall"]:.1f} OVR</p></div></section>')
+    nav = '<div role="navigation" class="desk-tabs" aria-label="Career pages">'
+    for key, label in tabs:
+        selected = ' aria-current="page"' if key == tab else ''
+        href = '/career' if key == 'home' else '/career?tab=' + key
+        nav += f'<a href="{href}"{selected}>{esc(label)}</a>'
+    nav += '</div>'
+    show = (q.get('show') or [''])[0]
+
+    def report(label, body, opened=False):
+        if not body:
+            return ''
+        return ('<details class="desk-report" name="career-report"' + (' open' if opened else '')
+                + '><summary>' + esc(label) + '</summary>' + body + '</details>')
+
+    if tab == 'entries':
+        content = (entry_ledger(v) + report('Saved plans and entry preferences',plan_card(w,v))
+                   + report('Upcoming events and playing rights',panels(v))
+                   + report('How to qualify for bigger events',progress.opportunities(v.get('opportunities')))
+                   + '<p><a href="/calendar">Browse the full calendar →</a></p>')
+    elif tab == 'results':
+        content = (summary(v) + report('Period reviews and round scores',recap_card(v), show == 'review')
+                   + progress.seasons(v))
+    elif tab == 'player':
+        content = (report('Attributes and recent changes',golfer_card(g,latest))
+                   + report('Fitness and recovery',readiness_card(v), show == 'fitness')
+                   + report('My goals',progress.goals(w,v), show == 'goals')
+                   + report('Trophies and potential',legacy(v))
+                   + f'<p><a href="/golfer/{g["id"]}">Full player profile →</a></p>')
+    elif tab == 'team':
+        content = (support_card(g) + report('Coach and caddie search',progress.staff_search(w,v),
+                                            show == 'staff')
+                   + report('Cash, sponsors and income',progress.economy(v)))
+    elif tab == 'log':
+        content = (report('Notices',notices_card(v)) + report('Recent decisions',resolved_list(v))
+                   + progress.timeline(v.get('timeline')) + stint_history(v))
+    else:
+        content = annual_panel(w,v)
+        if content:
+            ids = {d['id'] for d in v['year_end'].get('decisions', [])}
+            extra = [d for d in v['pending'] if d['id'] not in ids]
+            if extra:
+                content = decisions_card(w,dict(v,pending=extra)) + content
+        elif v['status'] == 'active':
+            content = today(w,v,latest)
+        else:
+            content = recap_card(v) + stint_history(v)
+        if v['status'] == 'active':
+            content += ('<details class="desk-options"><summary>Career settings</summary>'
+                        + end_card(w,v) + '</details>')
+    return 'Career', STYLE + '<div class="career-hub desk">' + hero + nav + content + '</div>'
+
+
+def today(w, v, latest):
+    from observer_calendar import period_strip, offer_status
+    year, week = v['date']
+    first = min(49, (week-1)//4*4+1)
+    last = first+3
+    period = (first-1)//4+1
+    block = [year,first]
+    saved = any(b['block'] == block for b in v['blocks'])
+    editable = block in v['plannable']
+    plan = f'/career/plan?block={year}-{first}'
+    g = v['golfer']
+    fatigue = g['fatigue']*100
+    condition = ('Injured · plan recovery' if g.get('injured_until') else
+                 f'{fatigue:.0f}% fatigue' + (' · affects play' if fatigue > 20 else ''))
+    facts = (f'<div class="desk-facts"><a href="/career?tab=player&amp;show=fitness">{esc(condition)}</a>'
+             f'<a href="/career?tab=team">{money(g["spendable"])} available</a></div>')
+    pending = sorted(v['pending'], key=lambda d: (tuple(d.get('deadline') or v['date']),
+                                                  d['kind'] in ('plan','replan')))
+    out = '<section class="desk-focus" id="career-inbox">'
+    if pending:
+        out += decisions_card(w,dict(v,pending=pending))
+        if saved and all(tuple(d.get('deadline') or v['date']) > tuple(v['date']) for d in pending):
+            out += (f'<details><summary>Decide later</summary><form method="post" action="/career/advance">'
+                    + hidden(w,v['version'],(('mode','period'),))
+                    + '<button>Advance until a decision is due or this period ends</button></form></details>')
+    elif editable and not saved:
+        out += (f'<h2>Plan weeks {first}–{last} of {year}</h2><p>Choose when to compete, train or recover. '
+                'You can review your choices before time moves forward.</p>'
+                f'<a class="button primary" href="{plan}">Build my plan →</a>')
+    else:
+        out += (f'<h2>Play through week {last}</h2>' if saved else '<h2>Continue your career</h2>')
+        out += ('<p>Time stops early if a decision is due.</p>'
+                f'<form method="post" action="/career/advance">{hidden(w,v["version"],(("mode","period"),))}'
+                f'<button class="primary">{"Advance to end of week "+str(last) if saved else "Continue"}</button></form>')
+    if not pending:
+        out += ('<details class="desk-more"><summary>More advance options</summary>'
+                f'<form method="post" action="/career/advance">{hidden(w,v["version"],(("mode","next"),))}'
+                '<button>Advance to next decision</button></form></details>')
+    out += '</section>'
+    for entry in v.get('entries', []):
+        if entry['status'] == 'offered' and tuple(entry['deadline']) >= tuple(v['date']):
+            status = offer_status(v,entry)
+            if status.startswith('Answer saved'):
+                out += f'<p class="muted">{esc(entry["name"])} · {esc(status)}</p>'
+    out += (f'<div class="desk-row"><h2>Period {period} of 13</h2>{facts}</div>')
+    if saved:
+        out += period_strip(v,year,first,compact=True)
+    links = []
+    if editable and (saved or (pending and not any(d['kind'] in ('plan','replan') for d in pending))):
+        links.append(f'<a href="{plan}">{"Edit" if saved else "Plan"} weeks {first}–{last}</a>')
+    links.append(f'<a href="/calendar?year={year}&amp;period={period}">Events this period</a>')
+    if period < 13:
+        links.append(f'<a href="/calendar?year={year}&amp;period={period+1}">Preview weeks {last+1}–{last+4}</a>')
+    out += '<div class="desk-links">' + ''.join(links) + '</div>'
+    if latest:
+        events = [e for row in latest['weeks'] for e in row.get('events', [])]
+        text = f'Weeks {latest["start_week"]}–{latest["end_week"]} · {latest["year"]}'
+        if events:
+            e = events[-1]
+            place = ('T' if e.get('tied') else '') + str(e['position']) if e.get('position') else e.get('finish_label')
+            text += ' · ' + e['name'] + (' · ' + place if place else '')
+        else:
+            text += ' · No tournament starts'
+        out += f'<p class="desk-last">{esc(text)} <a href="/career?tab=results&amp;show=review">Review results →</a></p>'
+    return out
 
 
 def change(value, precision=2, suffix=''):
@@ -338,14 +426,11 @@ def no_career(w):
         cards = []
         for choice in start['choices']:
             submit = (f'<form method="post" action="/career/start">{hidden(w, extra=(("golfer",choice["key"]),))}'
-                      f'<button class="primary">Start career as {esc(choice["label"])}</button></form>')
+                      f'<button class="primary">Play as {esc(choice["label"])}</button></form>')
             cards.append(candidate_card(w, {}, None, choice, submit_html=submit))
         return (CHOICE_STYLE + '<section class="career-panel annual-panel"><div class="eyebrow">Start the career</div>'
                 '<h2>Choose your golfer</h2>' + f'<p>{esc(start["text"])}</p>'
-                '<p>Everyone here already exists in this world. The list stays the same when you refresh or reopen '
-                'the save. The golfers you do not choose continue their careers under AI control.</p>'
-                '<p class="muted">Compare current ability, playing pathway, funds and attributes. These are current '
-                'ratings, not a promise of future growth. No golfer is chosen until you press their start button.</p>'
+                '<p>The list stays fixed. Ratings show current ability. No golfer is chosen until you press Play as.</p>'
                 '<div class="newcomer-grid">' + ''.join(cards) + '</div></section>')
     return ('<p>This world has no player-controlled career.</p>'
             '<p>Start one from the <a href="/worlds">World library</a> with <strong>New Career</strong>: it creates a '
@@ -393,32 +478,48 @@ def plan_card(w, v):
 def decisions_card(w, v):
     if not v['pending']:
         return '<h2>Decisions</h2><p class="muted">Nothing to decide now.</p>' + resolved_list(v)
-    out = ['<h2>Decisions</h2>']
-    annual_ids = {d['id'] for d in (v.get('year_end') or {}).get('decisions', [])}
-    if annual_ids:
-        out.append('<p><a href="#annual-review">Make your season-transition choices above</a></p>')
-    for d in v['pending']:
-        if d['id'] in annual_ids:
-            continue
-        due = ('before ' + wk(*d['deadline']) + ' is played') if d['deadline'] else 'now'
+    out = []
+    for index, d in enumerate(v['pending']):
+        due = 'Before ' + wk(*d['deadline']) if d['deadline'] else 'Due now'
+        title = d['kind'].replace('_', ' ').capitalize()
+        detail = esc(d['text'])
         acts = ''
         if d['kind'] in ('plan', 'replan'):
             b = d['payload'].get('block') or [d['payload']['week'][0], ((d['payload']['week'][1] - 1) // 4) * 4 + 1]
+            title = ('Update' if d['kind'] == 'replan' else 'Plan') + f' weeks {b[1]}–{b[1]+3} of {b[0]}'
+            if d['kind'] == 'plan':
+                detail = 'Choose a tournament, practice or rest for each week. Saving a plan leaves time paused.'
             acts = f'<a class="button primary" href="/career/plan?block={b[0]}-{b[1]}">Open the planner</a>'
         elif d['kind'] in ('coach_offer', 'caddie_offer', 'job', 'market_choice', 'invitation'):
             acts = ''.join(f'<form method="post" action="/career/decide" style="display:inline">'
                            f'{hidden(w, v["version"], (("decision", d["id"]), ("answer", a)))}'
-                           f'<button{" class=primary" if a == "accept" else ""}>{dict(accept="Accept",decline="Decline",standby="Join alternate list",yes="Yes",no="No").get(a,a)}'
+                           f'<button{" class=primary" if a in ("accept","standby") else ""}>{dict(accept="Accept",decline="Decline",standby="Join alternate list",yes="Yes",no="No").get(a,a)}'
                            '</button></form> ' for a in d['options'])
         elif 'return_to_ai' in d['options']:
             acts = (f'<form method="post" action="/career/decide">{hidden(w, v["version"], (("decision", d["id"]), ("answer", "return_to_ai")))}'
                     '<button class="primary">Return the golfer to AI control</button></form>')
         if d['kind'] == 'invitation':
             info = d['payload']
-            acts += (f'<a href="/event/{quote(info["event_id"])}">Event details</a> · '
-                     f'<a href="/calendar?year={info["event_week"][0]}&amp;period={(info["event_week"][1]-1)//4+1}">Check that week</a>')
-        out.append(f'<div class="banner warn"><p>{esc(d["text"])}</p><p class="muted">Answer {esc(due)}.</p>{acts}</div>')
-    return ''.join(out) + resolved_list(v)
+            y, n = info['event_week']
+            title = info.get('name', 'Tournament invitation')
+            if 'role' in info:
+                alternate = info['role'] != 'invited'
+                role = f'Alternate #{info["order"]}' if alternate else 'Invited'
+                cost = money(info.get('cost_estimate'))
+                location = ', '.join(esc(info[k]) for k in ('city','country') if info.get(k))
+                detail = (f'<strong>{role}</strong> · Week {n}, {y} · {location} · Estimated trip {cost}<br>'
+                          + ('Join to take a spot if one opens. ' if alternate else '')
+                          + 'Travel costs apply only if you play.')
+                for clash in info.get('conflicts', []):
+                    detail += f'<br><strong>Schedule conflict</strong> · {esc(clash["text"])}'
+            acts += (f'<a href="/event/{quote(info["event_id"])}">Event details</a> '
+                     f'<a href="/calendar?year={y}&amp;period={(n-1)//4+1}">Week {n} schedule</a>')
+        card = (f'<div class="desk-due">{esc(due)}</div><h2>{esc(title)}</h2><p>{detail}</p>'
+                f'<div class="desk-links">{acts}</div>')
+        if index:
+            card = f'<details><summary>{esc(title)} · {esc(due)}</summary>{card}</details>'
+        out.append(card)
+    return ''.join(out)
 
 
 def resolved_list(v):
@@ -434,17 +535,6 @@ def notices_card(v):
         return ''
     rows = [[esc(wk(n['year'], n['week'])), esc(n['text'])] for n in reversed(v['notices'])]
     return '<h2>Notices</h2>' + table(['When', 'What'], rows)
-
-
-def advance_card(w, v):
-    due = [d for d in v['pending'] if d['deadline'] is None or tuple(d['deadline']) <= tuple(v['date'])]
-    note = (f'<p class="muted">{len(due)} decision{"s" if len(due) != 1 else ""} must be answered before the next week '
-            'can be played: advancing stops at once until then.</p>') if due else ''
-    return (f'<div class="filters"><form method="post" action="/career/advance">{hidden(w, v["version"], (("mode", "next"),))}'
-            '<button title="Plays on until something needs your decision">Advance to next decision</button>'
-            f'</form><form method="post" action="/career/advance">{hidden(w, v["version"], (("mode", "period"),))}'
-            '<button class="primary" title="Plays to the end of the current four-week period, stopping earlier only if a decision is due">'
-            'Advance through planned period</button></form></div>' + note)
 
 
 def end_card(w, v):
@@ -504,7 +594,7 @@ def event_choice(o, cur, evidence=None):
                        f'{esc(e["city"])}, {esc(e["country"])} · {esc(e["tour"])} · {cost_label}<br>{esc(reason)}<br>{entry_panel(outlook_by_id.get(e["event_id"]))}{target_note(e)}{course_panel(course_by_id.get(e["event_id"]))}</li>')
     return (f'<div class="plan-option"><label><input type="radio" name="w{n}" value="event"{selected}{disabled} required> '
             f'Enter a tournament</label><select name="e{n}" aria-label="Tournament for week {n}"{disabled}>' + ''.join(options) +
-            '</select><small>Choose this activity and a tournament. Request an entry. Your fallback applies if it is not accepted.</small></div>'
+            '</select></div>'
             '<details><summary>Event details &amp; eligibility</summary><div class="planner-event-details">' +
             ('<ul>' + ''.join(details) + '</ul>' if details else '<p>No events are listed for this week.</p>') + '</div></details>')
 
@@ -541,8 +631,8 @@ def plan_page(w, q):
         csel = cur.get('category') if cur.get('kind') == 'train' else None
         catsel = ''.join(f'<option value="{k}"{" selected" if k == csel else ""}>{esc(label)}</option>' for k, label in CATS)
         opts.append(f'<label class="plan-option"><input type="radio" name="w{n}" value="train"{tsel}{train_disabled} required> Focused training '
-                    f'<small>Develop one part of your game. Changes are recorded in your period review.</small><select name="c{n}" aria-label="Training for week {n}"{train_disabled}>{catsel}</select></label>')
-        opts.append(f'<label class="plan-option"><input type="radio" name="w{n}" value="rest"{rsel} required> Rest &amp; recover<small>Clear fatigue faster. No direct skill training this week.</small></label>')
+                    f'<select name="c{n}" aria-label="Training for week {n}"{train_disabled}>{catsel}</select></label>')
+        opts.append(f'<label class="plan-option"><input type="radio" name="w{n}" value="rest"{rsel} required> Rest &amp; recover</label>')
         work = o.get('work', {})
         if work.get('available'):
             work_selected = ' checked' if cur.get('kind') == 'work' else ''
@@ -562,26 +652,31 @@ def plan_page(w, q):
                     + '</div><details><summary>Selection-only events</summary>' + sel_ev + '</details></fieldset>')
     pol = p['policy'] if p['policy'] is not None else {'selected': 'accept', 'qualifying': 'enter'}
     chk = lambda k, val: ' checked' if pol.get(k) == val else ''
-    policy = ('<fieldset><legend>Selections and invitations in this period (majors, championships, invitations, '
-              'college postseason)</legend>'
-              f'<label><input type="radio" name="selected" value="accept"{chk("selected", "accept")} required> accept a place if '
-              'the event\'s rules give me one</label> '
-              f'<label><input type="radio" name="selected" value="decline"{chk("selected", "decline")} required> decline</label>'
-              '</fieldset><fieldset><legend>Qualifying in this period</legend>'
-              f'<label><input type="radio" name="qualifying" value="enter"{chk("qualifying", "enter")} required> enter qualifying I '
-              'am eligible for</label> '
-              f'<label><input type="radio" name="qualifying" value="skip"{chk("qualifying", "skip")} required> do not enter</label>'
+    policy = ('<fieldset><legend>If selected for a championship or invitation</legend>'
+              f'<label><input type="radio" name="selected" value="accept"{chk("selected", "accept")} required> Accept a place</label>'
+              f'<label><input type="radio" name="selected" value="decline"{chk("selected", "decline")} required> Decline</label>'
+              '</fieldset><fieldset><legend>Qualifying events</legend>'
+              f'<label><input type="radio" name="qualifying" value="enter"{chk("qualifying", "enter")} required> Enter if eligible</label>'
+              f'<label><input type="radio" name="qualifying" value="skip"{chk("qualifying", "skip")} required> Skip</label>'
               '</fieldset>')
-    money_line = (f'<p>Money for golf now: <strong>{money(p["weeks"][0]["money"])}</strong>. Costs are this week\'s '
-                  'estimate (travel and fees); they are checked again when the week comes.</p>') if p['weeks'] else ''
+    money_line = (f'<span>{money(p["weeks"][0]["money"])} available · Travel and fees are estimates</span>'
+                  if p['weeks'] else '')
     form = (f'<form method="post" action="/career/plan">{hidden(w, p["version"], (("block", f"{y}-{w0}"),))}'
-            + money_line + '<div class="planner-grid">' + ''.join(rows) + '</div>'
+            + '<div class="planner-grid">' + ''.join(rows) + '</div>'
             + '<div class="planner-policies">' + policy + '</div><div class="planner-save"><button class="primary">Save the plan</button> <a href="/career">Cancel</a></div></form>')
     note = ('<p class="muted">Events you can enter are listed with their cost; the others are folded under each week with '
             'the rule that keeps you out. An entry is not a place: fields fill in each event\'s entry order, and if yours '
             'is not accepted the week falls back to what you choose here. Events that choose their own fields are covered '
             'by the period\'s policy below.</p>')
-    return f'Plan weeks {w0}–{min(52, w0 + 3)} of {y}', STYLE + '<div class="career-hub"><p class="back"><a href="/career">← Career overview</a></p><div class="planner-intro"><p>Build a period that balances competition, development and recovery.</p></div>' + '<div class="plan-help"><details class="career-details"><summary>Readiness and recovery</summary>' + readiness_card(v) + '</details><details><summary>How event entry works</summary>' + note + '</details>' + training_categories_help() + '<details class="career-details"><summary>Compare training options</summary>' + training_comparison(v) + '</details></div>' + render_advice(p) + form + '</div>'
+    help_menu = ('<details><summary>Planning help</summary><div class="plan-help">'
+                 '<details><summary>Readiness and recovery</summary>' + readiness_card(v) + '</details>'
+                 '<details><summary>How event entry works</summary>' + note + '</details>'
+                 + training_categories_help() + '<details><summary>Compare training options</summary>'
+                 + training_comparison(v) + '</details></div></details>')
+    tools = ('<div class="plan-tools"><a href="/career">← Career</a>' + money_line
+             + (f'<span>{v["golfer"]["fatigue"]*100:.0f}% fatigue</span>' if "fatigue" in v["golfer"] else "") + help_menu + '</div>')
+    return (f'Plan weeks {w0}–{min(52, w0 + 3)} of {y}',
+            STYLE + '<div class="career-hub planning">' + tools + render_advice(p) + form + '</div>')
 
 
 # ---- reading forms into commands ------------------------------------------------------------------------------------

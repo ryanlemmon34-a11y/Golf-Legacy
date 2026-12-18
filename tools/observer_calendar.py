@@ -39,7 +39,7 @@ def offer_status(v, entry):
     return 'Pending deadline'
 
 
-def period_strip(v, year, start):
+def period_strip(v, year, start, compact=False):
     from observer_career import current_recaps
     played = {x['week']: x for r in current_recaps(v) if r.get('year') == year for x in r.get('weeks', [])}
     plans = {x['week']: x['text'] for b in v.get('blocks', []) if b['block'][0] == year for x in b['weeks']}
@@ -49,19 +49,19 @@ def period_strip(v, year, start):
     for week in range(start, start + 4):
         date = [year, week]
         items = []
-        for decision in v.get('pending', []):
+        for decision in ([] if compact else v.get('pending', [])):
             if list(decision.get('deadline') or ()) == date:
                 items.append('<a class="deadline" href="/career#career-inbox">Decision due · ' +
                              escape(decision['kind'].replace('_', ' ')) + '</a>')
         for row in invitations:
             if row['event_week'] == date:
                 items.append(escape(row['name']) + ' · ' + escape(offer_status(v, row)))
-        for event in upcoming:
+        for event in ([] if compact else upcoming):
             if event['week'] == week and event.get('target'):
                 items.append(f'<a href="/event/{quote(event["event_id"])}">{escape(event["name"])}</a>'
                              f' → {escape(event["target"]["label"])} · W{event["target"]["week"]}')
         saved = plans.get(week)
-        label = 'Saved plan · ' + escape(str(saved)) if saved else 'No saved plan shown'
+        label = ('' if compact else 'Saved plan · ') + escape(str(saved)) if saved else 'No saved plan shown'
         if week in played:
             record = played[week]
             label = 'Completed · ' + escape(record.get('activity', 'Recorded').title())

@@ -8,11 +8,13 @@ STATUS={'already_qualified':'Already qualified','needs_result':'Result required'
 def opportunities(rows):
     if rows is None:
         return ''
-    out=[]
+    groups={}
     for r in rows:
         e,t=r['event'],r['target']
         restrictions=''.join('<li>'+esc(x)+'</li>' for x in r.get('restrictions',[]))
-        out.append('<article class="career-details"><span class="status-pill">'+esc(STATUS.get(r['status'],'Status not recorded'))+'</span><h3><a href="/event/'+quote(str(e['id']))+'">'+esc(e['label'])+'</a> · week '+str(e['week'])+' of '+str(e['year'])+'</h3><p><strong>'+esc(r['condition']['text'])+'</strong> → <a href="/event/'+quote(str(t['id']))+'">'+esc(t['label'])+'</a> · week '+str(t['week'])+' of '+str(t['year'])+'</p>'+('<ul>'+restrictions+'</ul>' if restrictions else '')+'<small>Rule: '+esc(r['route']['label'])+'</small></article>')
+        groups.setdefault((t['year'],t['week'],t['label']),[]).append('<article class="career-details"><span class="status-pill">'+esc(STATUS.get(r['status'],'Status not recorded'))+'</span><h3><a href="/event/'+quote(str(e['id']))+'">'+esc(e['label'])+'</a> · week '+str(e['week'])+' of '+str(e['year'])+'</h3><p><strong>'+esc(r['condition']['text'])+'</strong> → <a href="/event/'+quote(str(t['id']))+'">'+esc(t['label'])+'</a> · week '+str(t['week'])+' of '+str(t['year'])+'</p>'+('<ul>'+restrictions+'</ul>' if restrictions else '')+'<small>Rule: '+esc(r['route']['label'])+'</small></article>')
+    out = [f'<details class="career-details"><summary>{esc(label)} · Week {week}, {year} ({len(routes)})</summary>'
+           + ''.join(routes) + '</details>' for (year,week,label),routes in sorted(groups.items())]
     return '<section id="career-pathways" class="career-panel"><div class="eyebrow">Choose events for what they unlock</div><h2>Qualification pathways</h2><p class="muted">Requirements below come from the implemented rules. An upcoming route is not an earned place. Follow the recorded status and restrictions.</p>'+(''.join(out) if out else '<p>No upcoming placement-based routes are recorded for this golfer.</p>')+'</section>'
 
 

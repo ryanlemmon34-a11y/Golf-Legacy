@@ -18,6 +18,17 @@ STYLE = '''<style>
 .annual-facts { font-size:12px; margin:10px 0; } .annual-facts dt { color:var(--muted); }
 .annual-facts dd { margin:0 0 9px; }
 @media(max-width:650px){ .annual-options,.newcomer-grid { grid-template-columns:1fr; } }
+@media(min-width:1200px){
+ .annual-panel .newcomer-grid{grid-template-columns:1fr;gap:5px}
+ .annual-panel .newcomer-card{display:grid;grid-template-columns: 1.4fr 1.25fr .72fr .8fr 1fr;align-items:center;
+  padding:8px 14px;gap:14px;position:relative}
+ .annual-panel .newcomer-card :is(h3,p,details,form){margin:0}
+ .annual-panel .newcomer-rating{font-size:19px}
+ .annual-panel .newcomer-card details[open]{grid-area:2/1/3/-1}
+ .annual-panel .newcomer-card form{grid-area:1/5}
+ .annual-panel .newcomer-card button{width:100%}
+ .annual-options{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+}
 </style>'''
 
 
@@ -107,7 +118,12 @@ def panel(w, v):
     out += ''.join(f'<li{" aria-current=step" if i == current else ""}>{i+1}. {name}</li>' for i,name in enumerate(('Review & intent','Winter decisions','Next season')))
     out += '</ol>'
     review = review_html(ye.get('review'))
-    out += review if stage == 'season_review' else '<details class="career-details"><summary>Review the completed season</summary>' + review + '</details>'
+    season = ye.get('review') or {}
+    if stage == 'season_review' and season:
+        out += ('<p>' + ('Partial season · ' if not season.get('complete') else '')
+                + ' · '.join(known(season.get(k)) + ' ' + label for k,label in
+                             [('events','starts'), ('wins','wins'), ('top10','top tens')]) + '</p>')
+    out += '<details class="career-details"><summary>Review the completed season</summary>' + review + '</details>'
     blocked = bool(ye.get('offers'))
     if blocked:
         out += '<p class="banner warn">Answer the pending offers in your inbox before choosing the next chapter.</p>'

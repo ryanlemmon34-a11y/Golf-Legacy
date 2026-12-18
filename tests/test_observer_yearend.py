@@ -143,6 +143,6 @@ class AnnualHTTP(unittest.TestCase):
         self.assertEqual(c.golfer_id,ids[0])
         self.assertFalse(c.controls(original))
         self.assertEqual(len(c.stints),2)
-        self.assertIn('Your golfers',srv.get('/career'))
+        self.assertIn('Your golfers',srv.get('/career?tab=log'))
         self.advance(srv)
         self.assertEqual(srv.session().cursor['year'],2029)

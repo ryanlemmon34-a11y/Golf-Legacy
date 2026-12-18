@@ -763,11 +763,14 @@ def page(w, title, body, job=None, notices=(), path=None):
         nav = nav.replace(f'<a href="{active}">', f'<a href="{active}" class="active" aria-current="page">', 1)
     banners = ''.join(f'<div class="banner {esc(kind)}" role="status">{text}</div>' for kind, text in notices)
     running = job is not None and job.get('state') == 'running'
+    controls = advance_controls(w, job)
+    if path in ("/career", "/career/plan") and not running and getattr(getattr(w, "live", None), "career", None):
+        controls = ""
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width, initial-scale=1"><title>{esc(title)} — Golf Legacy</title>'
             f'<style>{CSS}{HELP.HELP_CSS}{CLUB_STYLE}</style></head><body><a class="skip-link" href="#main-content">Skip to content</a>'
             f'<header><button id="menu" aria-controls="sections" aria-expanded="false">Menu</button><strong class="brand">{clubhouse.MARK}Golf Legacy</strong>{world}'
-            f'<span class="date">{esc(date)}</span>{search}{advance_controls(w, job)}</header>'
+            f'<span class="date">{esc(date)}</span>{search}{controls}</header>'
             f'<div class="layout">{nav}<main id="main-content">{banners}<h1>{esc(title)}</h1>{body}'
             f'<footer class="history-context">{history_note(w) if w is not None else ""}</footer></main></div>'
             f'{POLL_JS if running else ""}{V.SORT_JS}{SHELL_JS}{clubhouse.SCRIPT}<script>{HELP.HELP_JS}</script></body></html>')

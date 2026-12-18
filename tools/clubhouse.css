@@ -140,3 +140,70 @@ header .advance-options .muted{color:var(--muted)}
 .period-strip span{display:block;font-size:13px;margin-top:6px}
 .period-strip .deadline{background:var(--warn-bg);color:var(--warn-fg);padding:4px;display:block}
 @media(max-width:1000px){.period-strip{grid-template-columns:1fr 1fr}}
+
+/* Keep the current decision and four weeks together at laptop heights. */
+main:has(.desk)>h1,main:has(.desk)>.history-context{display:none}
+main .career-hub.desk{max-width:1200px;margin:0 auto}
+main .desk .career-hero{padding:16px 26px;border-radius:12px;margin:0}
+main .desk .career-hero h2{font-size:30px;margin:4px 0}
+main .desk .career-hero h2 a{color:white;font-weight:500}
+main .desk .career-hero p{margin:0;max-width:none;font-size:13px}
+.desk-tabs,.desk-row,.desk-links,.desk-facts{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.desk-tabs{border-bottom:1px solid var(--line);margin:0 0 16px;gap:24px}
+.desk-tabs a{padding:11px 2px;color:var(--muted);font-weight:600;border-bottom:3px solid transparent}
+.desk-tabs a[aria-current],.desk-tabs a:hover{color:var(--accent);border-color:var(--accent)}
+.desk-focus{position:relative;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:10px;padding:18px 24px;box-shadow:var(--lift)}
+.desk-focus h2,.desk-row h2{margin:0;font-size:24px}
+.desk-focus p{margin:6px 0 14px;line-height:1.65;max-width:86ch}
+.desk-focus form{display:inline-block;margin:0}
+.desk-focus details{margin:12px 0 0}
+.desk-focus details summary{color:var(--accent);cursor:pointer}
+.desk-due{float:right;background:var(--warn-bg);color:var(--warn-fg);padding:5px 10px;border-radius:6px;font-weight:600}
+.desk-row{justify-content:space-between;margin-top:20px}
+.desk-row h2{font-size:21px;margin:0}
+.desk-facts a,.desk-last,.desk-options{color:var(--muted);font-size:13px}
+.desk-links{gap:16px;font-weight:600;margin:8px 0 0}
+.desk .period-strip>div{padding:12px 16px;border-top:1px solid var(--line)}
+.desk .period-strip strong{font:600 12px system-ui;color:var(--muted)}
+.desk .period-strip span{font-size:15px;font-weight:600}
+.desk-last{border-top:1px solid var(--line);padding-top:14px;margin:18px 0 0}
+.desk-last a{margin-left:10px}
+.desk-options{margin:14px 0}
+.desk-options summary{cursor:pointer}
+.desk .desk-more{position:absolute;bottom:24px;right:24px;font-size:13px}
+.desk .desk-more[open]{position:static}
+main:has(.desk),main:has(.planning){padding-top:14px;padding-bottom:8px}
+.desk .course-art{width:54%}
+.desk .career-hero:before{background:linear-gradient(90deg,#0a352f 46%,#103d35c9 55%,transparent 78%)}
+main:has(.planning)>h1{font-size:28px;margin:0 0 8px}
+main:has(.planning)>.history-context{display:none}
+main .planning .planner-week{padding:10px 12px}
+main .planning .planner-grid{gap:12px;margin:10px 0;grid-auto-rows:auto}
+@media(min-width:1230px){main .planning .planner-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.planning .planner-week summary{font-size:12px;color:var(--accent)}
+.planning .plan-option{padding:7px 10px;margin:6px 0}
+.planning .plan-option select{margin-top:4px}
+.planning .planner-week:not(:has(input[value=event]:checked)) .planner-fallback{display:none}
+.planning .planner-fallback{padding-top:6px;margin:5px 0}
+.planning .draft{margin:0}
+.planning .draft a{padding:5px 10px;font-size:13px}
+main .planning .coach-advice{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:8px 14px}
+main .planning .coach-advice details{margin:0}
+main .planning .coach-advice details[open]{width:100%}
+main .planning .coach-advice p{margin:0}
+.planning .planner-policies fieldset{padding:4px 10px}
+.planning .planner-policies label{display:inline-block;margin:4px 12px 4px 0}
+.planning .planner-save{margin:8px 0}
+.planning .plan-tools{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap}
+.planning .plan-tools details[open]{width:100%}
+@media(min-width:1200px) and (max-height:820px){
+ .desk .desk-focus{padding:12px 20px}
+ .desk .desk-row{margin-top:10px}
+ .desk .desk-last{padding-top:10px;margin:12px 0 0}
+ .desk .desk-options{margin:8px 0}
+}
+.desk-report{border:1px solid var(--line);background:var(--panel);border-radius:9px;margin:10px 0;padding:0 18px}
+.desk-report[open]{padding-bottom:14px}
+.desk-report>summary{padding:15px 0;font-size:16px;font-weight:600;color:var(--accent);cursor:pointer}
+.desk-report[open]>summary{border-bottom:1px solid var(--line);margin-bottom:16px}
+.desk-report .career-panel{border:0;box-shadow:none;margin:0;padding:10px 0}

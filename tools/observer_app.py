@@ -321,7 +321,8 @@ class App:
             text = {'set_goal':'Goal saved.','drop_goal':'Goal dropped.','staff_policy':'Staff search preferences saved.'}[kind]
         else:
             text = 'The golfer is back under AI control; the AI plans the rest of this period and everything after it.'
-        return ('ok', text), '/career'
+        destination = {'staff_policy':'team&show=staff', 'set_goal':'player&show=goals', 'drop_goal':'player&show=goals'}.get(kind)
+        return ('ok', text), '/career?tab=' + destination if destination else '/career'
 
     def career_advance(self, form):
         """(renderer thread) Start 'advance to the next decision' or 'advance through the planned period' (a job).
