@@ -270,7 +270,8 @@ def prepare(a):
         out = {'copy': copied, 'first_open': time.perf_counter() - t}
     else:
         world = padded_world(a.seed, a.retired) if a.retired else None
-        s = Session.create(d, seed=a.seed, workers=a.workers, world=world)
+        from golfsim.schedule import NEW_WORLD
+        s = Session.create(d, seed=a.seed, workers=a.workers, world=world, calendar=NEW_WORLD)
         if a.retired:
             for g in s.season.world.golfers[-a.retired:]:
                 s.season.wr[g.id], s.season.am[g.id], s.season.fame_log[g.id] = [], [], []

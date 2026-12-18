@@ -74,3 +74,23 @@ class LiveGolf(unittest.TestCase):
             self.assertLessEqual(g.attrs['short_putting'], 73)
         self.assertGreater(values[0], 0)
         self.assertAlmostEqual(values[1], values[0]*1.1)
+
+    def test_rolling_host_does_not_claim_a_single_city(self):
+        from golfsim.calendar import WorldCalendar
+        calendar = WorldCalendar(2027, version=NEW_WORLD)
+        event = calendar.by_id['RG_AUSTRALASIA_01']
+        self.assertGreater(len(event.cities), 1)
+        for town in event.cities:
+            self.assertFalse(event.name.startswith(town.split(',')[0] + ' '))
+
+    def test_putting_transitions_are_continuous(self):
+        course = ashford_ridge()
+        hole = course.holes[0]
+        pl = T.Player(uniform_golfer(75), course, T.Conditions(), None, random.Random(2))
+        state = T.HoleState()
+        state.press = .8
+        for at in (6, 12, 16):
+            self.assertAlmostEqual(pl.make_prob(at, hole, state), pl.make_prob(at+1e-7, hole, state), places=5)
+            left = pl.leave(at, hole, state, random.Random(42))
+            right = pl.leave(at+1e-7, hole, state, random.Random(42))
+            self.assertAlmostEqual(left, right, places=5)

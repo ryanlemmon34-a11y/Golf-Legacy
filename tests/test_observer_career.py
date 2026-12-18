@@ -144,7 +144,7 @@ class ObserverCareer(unittest.TestCase):
         self.assertEqual(srv.session().season.career.version, v0)        # nothing changed
         self.assertIn('action="/career/plan"', p)                        # still on the planner
         good = dict(ff, w1='event', e1=events[0], f1='train:putting', w2='train', c2='long_game', w3='rest', w4='train',
-                    c4='mental', selected='accept', qualifying='skip')
+                    c4='short_game', selected='accept', qualifying='skip')
         p = srv.post('/career/plan', good)
         self.assertEqual(banners(p)[0][0], 'ok')
         gid = srv.session().season.career.golfer_id

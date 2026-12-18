@@ -126,7 +126,8 @@ class Rules(unittest.TestCase):
 
 # v3 golden (all AI), after the USA Open. Re-baselined 2026-11-15 for course fit (docs/career/COURSE_FIT.md): an
 # intended change in which events AI golfers choose; before it, 34e21453635b803a896d5e221fd3298a4b35470707289504a2b07b5c45565e5c.
-V3_2028_W26 = '1599ebb91ea3ce426b01c3e90fbd79d2b7d8662a1c19e682b8e83ed162d3a234'
+# Clubhouse shot engine, two matching independent 77-week replays.
+V3_2028_W26 = '4e221dfa7168431fbc51bd967b73cb279ef944bafaae4178edd829c82140cb83'
 
 
 class Season2028(unittest.TestCase):

@@ -1,5 +1,15 @@
 # Golf Legacy
 
+## Clubhouse edition
+
+On Windows, extract the entire folder and double-click **PLAY_GOLF_LEGACY.bat**. Use Python 3.11 or newer.
+Choose **New Career** to play as a generated golfer after the opening season or **Create** to explore immediately.
+Give the world a name before starting. Leave the console open while you play. Use the library to quit.
+A new simulation build needs a fresh world. Older versions can continue to use their own worlds in their original folders.
+
+[Read the changes, review findings and verification notes](docs/CLUBHOUSE_REVIEW.md).
+This edition uses the v4 calendar and a live leaderboard. Earlier reports below describe prior revisions.
+
 A text-based golf world simulator. This folder holds the new **shot-by-shot simulation engine**
 (prototype v1) and the full v0.13 ChatGPT handoff, preserved unchanged in `legacy/`.
 

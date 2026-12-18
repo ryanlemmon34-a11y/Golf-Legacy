@@ -435,7 +435,8 @@ class EventWeekChecks(unittest.TestCase):
             s.close()
 
 
-V4_2028_W26 = '5f21081a7ff6526ab3ea2a929d671ccc891fcc7ba0848315db5804e61f632cc2'   # first v4 golden (2026-11-16)
+# Clubhouse shot engine, two matching independent 77-week replays.
+V4_2028_W26 = '89d3e244d7fcdcf3c74b2aacda3d0887676ca913cbf34a8540eef8e838b23e75'
 
 
 class Golden(unittest.TestCase):
