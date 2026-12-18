@@ -2455,23 +2455,8 @@ def tournaments(w, q):
 
 
 def calendar(w, q):
-    if not w.live:
-        return 'Calendar', '<p class="muted">The calendar belongs to a running world: open the world (not only its archive).</p>'
-    tour = one(q, 'tour', '') or ''
-    status = one(q, 'status', '') or ''
-    rows = [e for e in w.live.schedule if (not tour or e['tour'] == tour) and (not status or e['status'] == status)]
-    f = filters('/calendar', q, [('tour', 'Tour', [('', 'any')] + sorted(((k, t.get('name', k)) for k, t in w.tours().items()),
-                                                                         key=lambda x: x[1])),
-                                 ('status', 'Status', [('', 'any'), ('played', 'played'), ('scheduled', 'scheduled'),
-                                                       ('not held', 'not held')])])
-    chunk, pager = paged(rows, q, '/calendar', size=200)
-    body = table(['Week', 'Event', 'Tour', 'Tier', 'Where', 'Status', 'Winner'], [
-        [esc(e['week']), (event_link(w, e['id']) if e['status'] == 'played' else
-                          f'<a href="/series/{quote(e["series"])}">{esc(e["name"])}</a>'),
-         tour_link(w, e['tour']), esc(e['tier']), f'{esc(e["city"])}, {esc(e["country"])}', esc(e['status']),
-         w.person_link(_winner(w.live.editions[e['id']])) if e['status'] == 'played' else '']
-        for e in chunk], numeric=(0, 3))
-    return f'{w.live.cursor["year"]} calendar', f + body + pager
+    from observer_calendar import calendar as render_calendar
+    return render_calendar(w, q)
 
 
 def courses_page(w, q):
@@ -2730,7 +2715,8 @@ def season(w, q, y):
     nav = ' · '.join(x for x in (f'<a href="/season/{y - 1}">← {y - 1}</a>' if y - 1 in w.a.years else '',
                                  f'<a href="/season/{y + 1}">{y + 1} →</a>' if y + 1 in w.a.years else '') if x)
     nav += (' · ' if nav else '') + f'<a href="/cohort?turned_pro={y}">where are the {y} rookies now?</a>'
-    return f'{y} season', f'<p>{nav}</p>' + OH.recap(w, y)
+    nav += f' · <a href="/calendar?year={y}">Browse the {y} calendar</a>'
+    return f'{y} season', f'<p>{nav}</p>'  + OH.recap(w, y)
 
 
 STAT_COLUMNS = (('starts', 'Starts', None), ('wins', 'Wins', 'win'), ('runner_ups', 'Runner-up', 'runner-up'),

@@ -131,3 +131,12 @@ header .advance-options .muted{color:var(--muted)}
 .rgrid meter.skill{display:block;accent-color:var(--accent);height:10px;width:100%}
 .rgrid .skill-note{display:block;color:var(--muted);font-size:11px;margin:2px 0 7px}
 .rgrid .card h4{color:var(--accent);margin:10px 0}
+.period-nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.period-nav a{background:var(--panel);border:1px solid var(--line);padding:7px 12px;border-radius:6px;font-weight:600}
+.period-nav a[aria-current]{background:var(--pine);color:var(--brass)}
+.period-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.period-strip>div{border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:9px;background:var(--panel);padding:15px}
+.period-strip strong{font: bold 18px Georgia,serif}
+.period-strip span{display:block;font-size:13px;margin-top:6px}
+.period-strip .deadline{background:var(--warn-bg);color:var(--warn-fg);padding:4px;display:block}
+@media(max-width:1000px){.period-strip{grid-template-columns:1fr 1fr}}

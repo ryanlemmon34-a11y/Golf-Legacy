@@ -146,7 +146,8 @@ def career_page(w, q):
     from observer_career_progress import panels as progress_panels
     from observer_career_cycle import panel as cycle_panel
     from observer_career_legacy import panels as legacy_panels
-    from observer_career_context import summary as season_summary, panels as context_panels
+    from observer_career_context import summary as season_summary, panels as context_panels, entry_ledger
+    from observer_calendar import period_strip
     from observer_career_yearend import panel as annual_panel, history as stint_history
     annual = annual_panel(w, v)
     from clubhouse import landscape
@@ -167,7 +168,15 @@ def career_page(w, q):
         py, start = v['plannable'][0]
         priority = (f'<a class="action-line" href="/career/plan?block={py}-{start}">'
                     f'Plan weeks {start}–{min(52, start + 3)}   →</a>')
-    body = (STYLE + '<div class="career-hub">' + hero + priority + navigation
+    start = min(49, ((week-1)//4)*4+1)
+    period = (start-1)//4+1
+    outlook = ''
+    if v['status'] == 'active' and not annual:
+        outlook = (f'<h2>Period {period} <span class="muted">/ 13</span></h2>'
+                   + period_strip(v, y, start)
+                   + f'<a href="/calendar?year={y}&amp;period={period}">All events this period →</a>'
+                   + (f' · <a href="/calendar?year={y}&amp;period={period+1}">Look ahead four weeks →</a>' if period < 13 else ''))
+    body = (STYLE + '<div class="career-hub">' + hero + priority + navigation + outlook + entry_ledger(v)
             + annual + cycle_panel(v, recaps) + '<div class="career-dashboard"><div class="career-main">' + recap_card(v)
             + '<section id="career-plan" class="career-panel">' + ('<h2>Next season planning</h2><p>Complete the season-transition choices above before making your next weekly plan.</p>' if annual else plan_card(w, v))
             + (advance_card(w, v) if v['status'] == 'active' and not v.get('year_end') else '') + '</section></div>'
@@ -396,14 +405,18 @@ def decisions_card(w, v):
         if d['kind'] in ('plan', 'replan'):
             b = d['payload'].get('block') or [d['payload']['week'][0], ((d['payload']['week'][1] - 1) // 4) * 4 + 1]
             acts = f'<a class="button primary" href="/career/plan?block={b[0]}-{b[1]}">Open the planner</a>'
-        elif d['kind'] in ('coach_offer', 'caddie_offer', 'job', 'market_choice'):
+        elif d['kind'] in ('coach_offer', 'caddie_offer', 'job', 'market_choice', 'invitation'):
             acts = ''.join(f'<form method="post" action="/career/decide" style="display:inline">'
                            f'{hidden(w, v["version"], (("decision", d["id"]), ("answer", a)))}'
-                           f'<button{" class=primary" if a == "accept" else ""}>{dict(accept="Accept",decline="Decline",yes="Yes",no="No").get(a,a)}'
+                           f'<button{" class=primary" if a == "accept" else ""}>{dict(accept="Accept",decline="Decline",standby="Join alternate list",yes="Yes",no="No").get(a,a)}'
                            '</button></form> ' for a in d['options'])
         elif 'return_to_ai' in d['options']:
             acts = (f'<form method="post" action="/career/decide">{hidden(w, v["version"], (("decision", d["id"]), ("answer", "return_to_ai")))}'
                     '<button class="primary">Return the golfer to AI control</button></form>')
+        if d['kind'] == 'invitation':
+            info = d['payload']
+            acts += (f'<a href="/event/{quote(info["event_id"])}">Event details</a> · '
+                     f'<a href="/calendar?year={info["event_week"][0]}&amp;period={(info["event_week"][1]-1)//4+1}">Check that week</a>')
         out.append(f'<div class="banner warn"><p>{esc(d["text"])}</p><p class="muted">Answer {esc(due)}.</p>{acts}</div>')
     return ''.join(out) + resolved_list(v)
 
@@ -411,7 +424,7 @@ def decisions_card(w, v):
 def resolved_list(v):
     if not v['resolved']:
         return ''
-    rows = [[esc(d['kind'].replace('_', ' ')), esc(d['status']), esc(wk(*d['resolved']['at'])) if d['resolved'] else '',
+    rows = [[esc(d['kind'].replace('_', ' ')), esc(d['resolved']['text'] if d['kind'] == 'invitation' and d.get('resolved') else d['status']), esc(wk(*d['resolved']['at'])) if d['resolved'] else '',
              esc(d['text'][:140] + ('…' if len(d['text']) > 140 else ''))] for d in reversed(v['resolved'])]
     return '<h3>Recent decisions</h3>' + table(['Kind', 'Outcome', 'When', 'About'], rows)
 

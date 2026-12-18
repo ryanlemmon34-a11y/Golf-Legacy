@@ -51,3 +51,11 @@ The focused 146-test run covered the UI shell, help, results, profiles, career s
 3. Decide whether to retain the newer calendar rule that keeps lower circuits playing in major weeks. This edition follows the repository's v4 schedule with majors in weeks 15, 20, 25 and 30, excluding competing Premier events. The older design called for a complete blackout.
 4. Add a spectator view of the tee sheet and pressure changes. The simulation currently computes these in memory. Existing histories keep results without storing a complete live replay of every shot.
 5. Validate the remaining archival and statistical pages individually. This build changes their shared design while retaining much of their original page structure.
+
+## Calendar and invitations
+
+The live calendar opens on the current four weeks. Select All weeks to see the whole season, or click another period to look ahead. Use the season selector to revisit completed events, filter for majors or qualifying, and follow Editions to trace past winners. The previous-year column follows the tournament series across venue changes. Multi-site qualifying has no single champion. Archived calendars list completed events only.
+
+In a career, the current and next periods show recorded actions or saved plans, decision deadlines and upcoming qualification targets where available. The inbox now exposes the actual invitation choices. An alternate can join the list or decline. Joining the list does not guarantee a start. The saved choice applies at the deadline, and later entry status takes priority. These controls use existing eligibility rules and do not change field order.
+
+A desktop browser check used a generated 2028 university golfer, alternate 20 for the Britannia Amateur Championship. The week 22 deadline appeared in the current period. Choosing standby persisted after closing and reopening the game at week 21. The check also opened the archived 2027 major schedule. The calendar regression tests cover period navigation, completed activity, invitation choices and multi-site history.

@@ -62,3 +62,28 @@ def entry_note(e):
     if not e.get('recorded'):
         out += '<small>Historical access log only. Entry-order position and cutoff were not recorded.</small>'
     return out + '</div>'
+
+
+def entry_ledger(v):
+    offers = v.get('entries', [])
+    if not offers:
+        return ''
+    from observer import table
+    from observer_calendar import offer_status
+    rows = []
+    for entry in offers:
+        year, week = entry['event_week']
+        if (year, week) < tuple(v['date']):
+            continue
+        status = offer_status(v, entry)
+        eid = entry['event_id']
+        cost = entry.get('cost_estimate')
+        role = 'Invitation' if entry['role'] == 'invited' else f'Alternate #{entry["order"]}'
+        rows.append([f'{year} · W{week}', f'<a href="/event/{quote(eid)}">{esc(entry["name"])}</a>',
+                     role, f'{entry["deadline"][0]} · W{entry["deadline"][1]}', esc(status),
+                     f'${cost:,.0f}' if cost is not None else '—'])
+    if not rows:
+        return ''
+    return ('<section class="career-panel"><h2>Invitations and alternates</h2>'
+            '<p>Costs are estimates. Eligibility, conflicts and travel are checked again in the event week.</p>'
+            + table(['Event week','Tournament','Route','Reply by','Status','Trip estimate'],rows) + '</section>')
