@@ -178,7 +178,7 @@ def href(path, query):
 
 def back_link(w, path):
     """On a detail page: "Back to <the list view last opened>", whatever was opened since."""
-    if w is None or is_list(path) or path in ('/', '/worlds', '/views'):
+    if w is None or is_list(path) or path in ('/', '/worlds', '/views', '/career', '/career/plan'):
         return ''
     tr = state(w).get('trail')
     if not tr:

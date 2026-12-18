@@ -41,10 +41,12 @@ def week_compare(season, c, g, year, week, opp=None):
     sc = scouting.view(season, c, g.id)
     obs = getattr(c, 'observations', {}).get(g.id, [])
     levels = obs[-1]['levels'] if obs else {}
-    order = sorted(levels, key=lambda k: (levels[k], k))
+    order = sorted((k for k in levels if k in CA.CATEGORIES), key=lambda k: (levels[k], k))
     train = []
     for cat in sc['categories']:
         k = cat['category']
+        if k not in CA.CATEGORIES:
+            continue
         train.append({'category': k, 'grade': cat['grade'], 'confidence': cat['confidence'],
                       'observed_level': round(levels[k], 1) if k in levels else None,
                       'weakest_rank': order.index(k) + 1 if k in levels else None,

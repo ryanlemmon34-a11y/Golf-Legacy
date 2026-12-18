@@ -15,9 +15,8 @@ from urllib.parse import quote
 
 from observer import esc, table
 
-CATS = (('physical', 'Physical'), ('long_game', 'Long game'), ('short_game', 'Short game'), ('putting', 'Putting'),
-        ('mental', 'Mental game'))
-LABEL = dict(CATS)
+CATS = (('physical', 'Physical'), ('long_game', 'Long game'), ('short_game', 'Short game'), ('putting', 'Putting'))
+LABEL = dict(CATS, mental='Mental game')
 
 
 STYLE = '''<style>
@@ -150,7 +149,8 @@ def career_page(w, q):
     from observer_career_context import summary as season_summary, panels as context_panels
     from observer_career_yearend import panel as annual_panel, history as stint_history
     annual = annual_panel(w, v)
-    hero = (f'<section class="career-hero"><div><div class="eyebrow">{state} · {y} season</div>'
+    from clubhouse import landscape
+    hero = (f'<section class="career-hero">{landscape()}<div><div class="eyebrow">{state} · {y} season</div>'
             f'<h2>{esc(g["name"])}</h2><p>{esc(g["country"])} · Age {g["age"]} · {esc(g["tour"])}'
             f' · {esc(g["status"].title())}</p><a href="/golfer/{g["id"]}">Full player profile ↗</a>{season_summary(v)}</div>'
             f'<div class="career-overall"><span>Overall</span><strong>{g["overall"]:.1f}</strong>'
@@ -158,7 +158,16 @@ def career_page(w, q):
     navigation = ('<div class="career-nav"><a href="#period-review">Period review</a><a href="#career-plan">Next period</a>'
                   '<a href="#career-calendar">Calendar &amp; rights</a><a href="#career-attributes">Attributes</a><a href="#career-inbox">Inbox</a></div>')
     inbox = '<section id="career-inbox" class="career-panel">' + decisions_card(w, v) + notices_card(v) + '</section>'
-    body = (STYLE + '<div class="career-hub">' + hero + navigation
+    priority = ''
+    if v['pending']:
+        priority = (f'<a class="action-line" href="#career-inbox">Review decisions ({len(v["pending"])}) →</a>'
+                    + inbox)
+        inbox = ''
+    elif v['status'] == 'active' and v['plannable'] and not annual:
+        py, start = v['plannable'][0]
+        priority = (f'<a class="action-line" href="/career/plan?block={py}-{start}">'
+                    f'Plan weeks {start}–{min(52, start + 3)}   →</a>')
+    body = (STYLE + '<div class="career-hub">' + hero + priority + navigation
             + annual + cycle_panel(v, recaps) + '<div class="career-dashboard"><div class="career-main">' + recap_card(v)
             + '<section id="career-plan" class="career-panel">' + ('<h2>Next season planning</h2><p>Complete the season-transition choices above before making your next weekly plan.</p>' if annual else plan_card(w, v))
             + (advance_card(w, v) if v['status'] == 'active' and not v.get('year_end') else '') + '</section></div>'
@@ -337,7 +346,8 @@ def no_career(w):
 
 
 def golfer_card(g, recap=None):
-    from golfsim.ratings import ATTRIBUTE_LABELS
+    from golfsim.ratings import ATTRIBUTE_LABELS, ATTRIBUTES
+    effects = {k: desc for k, _, _, desc in ATTRIBUTES}
     weeks = (recap or {}).get('weeks', [])
     before = (recap or {}).get('before') or (weeks[0].get('before', {}) if weeks else {})
     base = before.get('attrs', {})
@@ -348,6 +358,7 @@ def golfer_card(g, recap=None):
             delta = g.get('attrs_exact', {}).get(key, value) - base[key] if key in base else None
             rows.append(f'<div class="attribute-row"><span>{esc(ATTRIBUTE_LABELS.get(key, key.replace("_", " ").title()))}</span>'
                         f'<strong>{value:.1f}</strong><span class="attribute-delta">{change(delta, 2) if delta is not None else "—"}</span>'
+                        f'<div class="impact">{esc(effects.get(key, ""))}</div>'
                         f'<div class="attribute-track"><i style="width:{max(0,min(100,value)):.1f}%"></i></div></div>')
         cards.append(f'<div class="attribute-card"><h3>{esc(label)}</h3>' + ''.join(rows) + '</div>')
     return ('<div class="eyebrow">Player development</div><div class="section-heading"><h2>Your attributes</h2>'
@@ -446,11 +457,11 @@ def training_categories_help():
     from golfsim.ratings import ATTRIBUTE_LABELS
     rows = ''.join('<dt>' + esc(LABEL[k]) + '</dt><dd>' +
                    esc(', '.join(ATTRIBUTE_LABELS[a] for a in attrs)) + '</dd>'
-                   for k, attrs in CATEGORIES.items())
+                   for k, attrs in CATEGORIES.items() if k != 'mental')
     return ('<details class="career-details"><summary>What each training focus covers</summary>'
             '<p>Profile groups describe shot skills. Training groups describe practice sessions and differ: '
             'short-game practice includes wedge play; long-game practice includes ball-striking consistency. '
-            'Choosing a focus does not guarantee an equal gain in every skill.</p><dl class="kv">' + rows + '</dl></details>')
+            'Composure, Focus, Course Management and Resilience develop through competition.</p><dl class="kv">' + rows + '</dl></details>')
 
 
 
@@ -557,7 +568,7 @@ def plan_page(w, q):
             'the rule that keeps you out. An entry is not a place: fields fill in each event\'s entry order, and if yours '
             'is not accepted the week falls back to what you choose here. Events that choose their own fields are covered '
             'by the period\'s policy below.</p>')
-    return f'Plan weeks {w0}–{min(52, w0 + 3)} of {y}', STYLE + '<div class="career-hub"><p class="back"><a href="/career">← Career overview</a></p><div class="planner-intro"><p>Build a period that balances competition, development and recovery.</p></div>' + readiness_card(v) + '<details><summary>How event entry works</summary>' + note + '</details>' + training_categories_help() + training_comparison(v) + render_advice(p) + form + '</div>'
+    return f'Plan weeks {w0}–{min(52, w0 + 3)} of {y}', STYLE + '<div class="career-hub"><p class="back"><a href="/career">← Career overview</a></p><div class="planner-intro"><p>Build a period that balances competition, development and recovery.</p></div>' + '<div class="plan-help"><details class="career-details"><summary>Readiness and recovery</summary>' + readiness_card(v) + '</details><details><summary>How event entry works</summary>' + note + '</details>' + training_categories_help() + '<details class="career-details"><summary>Compare training options</summary>' + training_comparison(v) + '</details></div>' + render_advice(p) + form + '</div>'
 
 
 # ---- reading forms into commands ------------------------------------------------------------------------------------

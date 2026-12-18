@@ -60,7 +60,10 @@ class PlayoffTests(unittest.TestCase):
         task = {'event_id': '2035:TOUR_MASTERS', 'site': 0, 'course': self.course, 'golfers': list(self.golfers),
                 'caddies': [None] * len(self.golfers), 'match_play': False, 'rounds': n_rounds, 'cut_top': 0,
                 'prestige': 90.0, 'seed': 7}
-        with mock.patch.object(T, 'play_round', pr), mock.patch.object(T, 'play_hole', ph):
+        def scripted_round(alive, course, rng, cond, caddies, rd, *args):
+            for golfer in alive:
+                yield golfer, pr(golfer, course, rng, round_no=rd)
+        with mock.patch.object(T, '_live_round', scripted_round), mock.patch.object(T, 'play_hole', ph):
             out = SEA.play_site(task)
         return ids, out
 

@@ -12,7 +12,6 @@ GROUPS = {
     'long_game': ('driving_accuracy', 'long_irons', 'mid_irons', 'ball_flight', 'striking_consistency'),
     'short_game': ('wedges', 'chipping', 'bunker', 'recovery_play'),
     'putting': ('short_putting', 'lag_putting', 'green_reading', 'putting_consistency'),
-    'mental': ('composure', 'resilience', 'management', 'focus'),
 }
 
 
@@ -133,8 +132,8 @@ def render_advice(plan):
     items = advice_details(a)
     title = esc(a["coach"])+"’s suggested period" if a.get("source","coach")=="coach" else "Your planning assessment"
     button = "Accept coach advice" if a.get("source","coach")=="coach" else "Apply suggested plan"
-    return (f'<section class="career-panel coach-advice"><h3>{title}</h3><ul>{items}</ul>'
-            f'<p class="muted">{esc(a["note"])}</p><button type="button" id="accept-coach-advice">{button}</button>'
+    return (f'<section class="career-panel coach-advice"><h3>{title}</h3><button type="button" id="accept-coach-advice">{button}</button><details><summary>Review weekly recommendations</summary><ul>{items}</ul>'
+            f'<p class="muted">{esc(a["note"])}</p></details>'
             '<p id="coach-advice-status" role="status" aria-live="polite"></p></section>'
             '<script>(function(){const advice=' + payload + ';'
             'document.getElementById("accept-coach-advice").addEventListener("click",function(){'

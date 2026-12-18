@@ -33,7 +33,7 @@ FORMAT = 2                  # the career record's format (2: control stints and 
 SCHEMA = 1                  # the command payloads' schema
 BLOCK = 4                   # planning period: the engine's four-week block (13 a season), not a calendar month
 NOTICES_KEPT = 200
-CATEGORIES = ('physical', 'long_game', 'short_game', 'putting', 'mental')
+CATEGORIES = ('physical', 'long_game', 'short_game', 'putting')
 CATEGORY_LABEL = {'physical': 'Physical', 'long_game': 'Long game', 'short_game': 'Short game', 'putting': 'Putting',
                   'mental': 'Mental game'}
 OFFER_KINDS = ('coach_offer', 'caddie_offer', 'job')

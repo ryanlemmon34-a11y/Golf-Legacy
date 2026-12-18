@@ -22,6 +22,7 @@ How it stays safe (docs/UI_REQUIREMENTS_V1.md, "Observer alpha"):
 from __future__ import annotations
 
 import argparse
+import clubhouse
 import html
 import json
 import sys
@@ -61,6 +62,7 @@ import observer_help as HELP                                          # noqa: E4
 
 PAGE_SIZE = 100
 
+CLUB_STYLE = Path(__file__).with_name("clubhouse.css").read_text(encoding="utf-8")
 CSS = """
 .rgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:10px; margin:6px 0; }
 .rgrid .card { margin:0; padding:8px 10px; } .rgrid h4 { margin:0 0 4px; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
@@ -667,7 +669,7 @@ def advance_controls(w, job=None):
         stop = (f'<form method="post" action="/cancel"><input type="hidden" name="job" value="{esc(job["id"])}">'
                 f'<button title="Stops after the week being played; every completed week is kept"'
                 f'{" disabled" if not job["cancellable"] or job["cancel_requested"] else ""}>'
-                'Stop simulation</button></form>') if job['kind'] in ('advance', 'career-advance') else ''
+                'Stop simulation</button></form>') if job['kind'] in ('advance', 'career-advance', 'new-career') else ''
         total = job['total'] or 0
         bar = (f'<progress aria-label="Simulation progress" max="{total}" value="{job["done"]}"></progress>'
                if total else '<progress aria-label="Operation progress"></progress>')
@@ -675,6 +677,13 @@ def advance_controls(w, job=None):
                 f'{bar} <span id="job-text">{esc(job_line(job))}</span></span>{stop}')
     if w is None or w.read_only or w.live is None:
         return ''
+    career = getattr(w.live, 'career', None)
+    if career and career.get('status') == 'active':
+        if career.get('pending'):
+            return '<a class="to-career" href="/career#career-inbox">Review decisions →</a>'
+        return (f'<form action="/career/advance" method="post">'
+                f'{OCAR.hidden(w, career["version"], (("mode", "period"),))}'
+                '<button class="primary">Advance period</button></form>')
     c = w.live.cursor
     hidden = ''.join(f'<input type="hidden" name="{k}" value="{esc(v)}">' for k, v in
                      (('world', w.live.world_id), ('year', c['year']), ('week', c['week']), ('phase', c['phase']),
@@ -744,6 +753,11 @@ def page(w, title, body, job=None, notices=(), path=None):
            '<a href="/rules">Rules</a>'
            '<h4>Worlds</h4><a href="/worlds">World library</a><a href="/export">Report a problem</a>'
            '<a href="/job">Last operation</a></nav>')
+    if w is None:
+        nav = ('<nav class="sidebar" aria-label="Sections"><h4>Clubhouse</h4>'
+               '<a href="/worlds">World library</a><a href="/worlds#career-start">New career</a>'
+               '<a href="/worlds#observer-start">New world</a><a href="/job">Last operation</a></nav>')
+    nav = nav.replace('<nav ', '<nav id="sections" ', 1)
     active = navigation_section(path, w)
     if active:
         nav = nav.replace(f'<a href="{active}">', f'<a href="{active}" class="active" aria-current="page">', 1)
@@ -751,12 +765,12 @@ def page(w, title, body, job=None, notices=(), path=None):
     running = job is not None and job.get('state') == 'running'
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width, initial-scale=1"><title>{esc(title)} — Golf Legacy</title>'
-            f'<style>{CSS}{HELP.HELP_CSS}</style></head><body><a class="skip-link" href="#main-content">Skip to content</a>'
-            f'<header><strong class="brand">Golf Legacy</strong>{world}'
+            f'<style>{CSS}{HELP.HELP_CSS}{CLUB_STYLE}</style></head><body><a class="skip-link" href="#main-content">Skip to content</a>'
+            f'<header><button id="menu" aria-controls="sections" aria-expanded="false">Menu</button><strong class="brand">{clubhouse.MARK}Golf Legacy</strong>{world}'
             f'<span class="date">{esc(date)}</span>{search}{advance_controls(w, job)}</header>'
             f'<div class="layout">{nav}<main id="main-content">{banners}<h1>{esc(title)}</h1>{body}'
             f'<footer class="history-context">{history_note(w) if w is not None else ""}</footer></main></div>'
-            f'{POLL_JS if running else ""}{V.SORT_JS}{SHELL_JS}<script>{HELP.HELP_JS}</script></body></html>')
+            f'{POLL_JS if running else ""}{V.SORT_JS}{SHELL_JS}{clubhouse.SCRIPT}<script>{HELP.HELP_JS}</script></body></html>')
 
 
 def navigation_section(path, w=None):
@@ -1070,6 +1084,7 @@ def overview(w, q):
     if w.live:
         lv = w.live
         year = lv.cursor['year']
+        out.append(clubhouse.dashboard(lv, w.tours()))
         recent = sorted((e for e in lv.editions.values() if _winner(e)), key=lambda e: (-e['week'], -(e['prestige'] or 0)))[:20]
         top = sorted(lv.wr.items(), key=lambda x: x[1])[:10]
         out.append('<div class="overview-grid"><section class="card"><h2>World ranking</h2>' + table(['#', 'Golfer', 'Tour'], [
@@ -1089,6 +1104,10 @@ def overview(w, q):
         out.append('</section></div>')
     if w.a:
         y = w.a.years[-1]
+        if not w.live:
+            out.append(clubhouse.feature('Published history', f'{y} season',
+                                         'Browse the champions, records and careers in this archive.',
+                                         '<a href="/seasons">Past seasons →</a><a href="/records">Record Book →</a>'))
         facts = w.a.recap(y)
         out.append(f'<h2>{y} season recap</h2><ul>' + ''.join(
             f'<li>{esc(f["text"])}' + (f' — {w.person_link(f["golfer"])}' if f.get('golfer') else '') +
@@ -1132,7 +1151,13 @@ def rankings(w, q):
     else:
         rows = []
     chunk, pager = paged(rows, q, '/rankings')
-    return title, tabs + table(['#', 'Golfer', 'Tour'], [
+    leaders = ''
+    if rows and chunk and chunk[0] == rows[0]:
+        leaders = '<div class="leaders">' + ''.join(
+            f'<section><span>#{pos}</span><div><strong>{w.person_link(gid)}</strong>'
+            f'<small>{tour_link(w, (w.person(gid) or {}).get("golfer", {}).get("tour"))}</small></div></section>'
+            for pos, gid in rows[:3]) + '</div>'
+    return title, tabs + leaders + table(['#', 'Golfer', 'Tour'], [
         [str(p), w.person_link(g), tour_link(w, (w.person(g) or {}).get('golfer', {}).get('tour'))] for p, g in chunk],
         numeric=(0,)) + pager
 
@@ -1517,7 +1542,8 @@ def venue_link(w, layout_id):
 
 
 def _ratings(w, pid, p):
-    from golfsim.ratings import ATTRIBUTE_GROUPS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS
+    from golfsim.ratings import ATTRIBUTE_GROUPS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, ATTRIBUTES
+    effects = {key: text for key, _, _, text in ATTRIBUTES}
     keys = (w.a.world.get('rating_keys') if w.a else None) or ['overall', *ATTRIBUTE_KEYS]
     lp = w.live.people.get(pid, {}) if w.live else {}
     cur = lp.get('ratings')
@@ -1548,7 +1574,9 @@ def _ratings(w, pid, p):
         groups.setdefault(ATTRIBUTE_GROUPS[k], []).append(k)
     cards = []
     for g, ks in groups.items():
-        rows = ''.join(f'<tr><td>{esc(ATTRIBUTE_LABELS[k])}{HELP.help_for(ATTRIBUTE_LABELS[k])}</td><td class="n"><strong>{now[k]:.1f}</strong></td>'
+        rows = ''.join(f'<tr><td>{esc(ATTRIBUTE_LABELS[k])}{HELP.help_for(ATTRIBUTE_LABELS[k])}'
+                       f'<meter class="skill" aria-label="{esc(ATTRIBUTE_LABELS[k])}" min="0" max="100" value="{now[k]:.1f}"></meter>'
+                       f'<small class="skill-note">{esc(effects[k])}</small></td><td class="n"><strong>{now[k]:.1f}</strong></td>'
                        f'<td class="n">{delta(now[k], base and base.get(k))}</td>'
                        f'<td class="n">{delta(base and base.get(k), prev and prev.get(k))}</td></tr>' for k in ks)
         cards.append(f'<div class="card"><h4>{esc(g)}</h4><table class="mini"><thead><tr><th scope="col">Attribute</th>'

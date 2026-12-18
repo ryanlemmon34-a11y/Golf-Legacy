@@ -98,7 +98,7 @@ class DevelopmentTests(unittest.TestCase):
             D.develop_week(fresh, 'train', 20, 'mental', experience=0.0)
             D.develop_week(seasoned, 'train', 20, 'mental', experience=1.0)
         self.assertEqual({k: fresh.attrs[k] for k in D.CATEGORIES['mental']}, {k: b[k] for k in D.CATEGORIES['mental']})
-        self.assertTrue(all(seasoned.attrs[k] > b[k] for k in D.CATEGORIES['mental']))
+        self.assertTrue(all(seasoned.attrs[k] == b[k] for k in D.CATEGORIES['mental']))
         fresh, seasoned = golfer(20, 12), golfer(20, 12)
         for _ in range(10):
             for g, e in ((fresh, 0.0), (seasoned, 1.0)):

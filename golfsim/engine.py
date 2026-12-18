@@ -300,14 +300,16 @@ class Player:
         # Hard greens cost weak readers far more than strong ones.
         shift -= _harder(gd, 1.6 - 1.1 * self.read_n) * min(1.0, ft / 4.0)
         shift += self.day_putt - 0.15 * state.tilt - 0.15 * state.fat
-        shift -= state.press * (0.5 if ft <= 12 else 0.25)
+        shift -= state.press * (0.5 - 0.25 * min(1., max(0., (ft - 8) / 10)))
         return _sig(logit + shift)
 
     def leave(self, ft, hole, state, rng):
         if ft <= 6:
             mean = (0.9 + 0.12 * ft) * math.sqrt(self.lag)
         else:
-            mean = (0.35 + 0.07 * ft) * self.lag
+            # Smooth the change from a short comeback putt to a true lag.
+            blend = min(1., (ft - 6) / 10)
+            mean = (1 - blend) * 1.62 * math.sqrt(self.lag) + blend * (0.35 + 0.07 * ft) * self.lag
         amp = self.lag ** 2.5   # fast, sloping greens magnify poor speed control
         mean *= (1 + _harder(0.05 * (hole.green_speed - 11.5), amp)) * (1 + _harder(0.30 * (hole.green_slope - 0.5), amp))
         mean *= math.exp(-0.5 * self.day_putt) * (1 + 0.2 * state.press)
@@ -671,7 +673,7 @@ def play_hole(pl, hole, hidx, rng, st, pressure=0.0, state=None, pin=None):
                 short_sided = (to_pin - off) < 4
                 sg_add('ott', before, baseline(_LIE_BASELINE[lie], dist), penalty)
                 continue
-            dist = abs(rem) if abs(rem) > 60 else max(3.0, math.hypot(rem, a))
+            dist = max(3.0, math.hypot(rem, a))
             if a <= half and not forced_rough:
                 lie = 'fairway_bunker' if rng.random() < hole.fairway_bunkers * 0.06 else 'fairway'
             elif a <= half + hole.rough_width:
@@ -787,19 +789,23 @@ def play_hole(pl, hole, hidx, rng, st, pressure=0.0, state=None, pin=None):
         lay_up, reach = _go_or_lay_up(pl, hole, par, strokes, lie, dist, de, rng, dfac)
         g = pl.gust_draw() if pl.gust else 0.0          # this shot's gust (decided before it: the plan is steady)
         if lay_up:
-            prev_lie = lie
+            prev_lie, prev_dist = lie, dist
             if dist - reach <= 70 and par == 4:
                 # Just out of reach: hit the longest club available and finish short of the green.
                 target = reach
             else:
                 target = min(reach, max(dist - 100, dist * 0.55))
-            sigma = pl.sigma * 0.55 * disp * (2.0 if mis else 1.0)
+            # An iron lay-up tests that club and the lie, not driver accuracy.
+            club_error = pl.approach_mult(target / dfac)
+            lie_error = 1 + (0.18 * pl.rough_skill if lie in ('rough', 'trees') else
+                             0.22 * pl.m_sand if lie == 'fairway_bunker' else 0)
+            sigma = (4 + target * 0.027) * math.sqrt(club_error) * lie_error * disp * (2.0 if mis else 1.0)
             go = target * (1 + rng.gauss(0, 0.05)) * (0.7 if mis else 1.0)
             if g:
                 sigma *= _gusted(pl, wind_f, g)
                 go *= 1 - (1 - dfac) * g / dfac
             lat = rng.gauss(0, sigma)
-            dist = max(15.0, dist - go)
+            dist = max(3.0, math.hypot(dist - go, lat))
             half = hole.fairway_width / 2
             a = abs(lat)
             if a <= half:
@@ -809,7 +815,7 @@ def play_hole(pl, hole, hidx, rng, st, pressure=0.0, state=None, pin=None):
             else:
                 lie, penalty, ob = _side_hazard(hole, lat, a - half - hole.rough_width, rng)
                 if ob:                  # stroke and distance: replay from where it was hit
-                    dist, lie = dist + go, prev_lie
+                    dist, lie = prev_dist, prev_lie
                 if penalty:
                     st.penalties += 1
                     strokes += 1
@@ -837,8 +843,10 @@ def play_hole(pl, hole, hidx, rng, st, pressure=0.0, state=None, pin=None):
                    * (1 - 0.015 * pl.c_yard))
         # Weaker players also have contact error that doesn't shrink with a shorter club.
         mean_ft += pl.contact * lie_m * disp
-        if rng.random() < min(0.25, 0.02 * math.exp(-de / 50) / m) and not mis:
-            if lie == 'tee':
+        # Holing a full shot depends on the same lie, wind, control and form as proximity.
+        quality = min(1.5, (base_ft * m / mean_ft) ** 1.5)
+        if rng.random() < min(0.25, 0.02 * math.exp(-de / 50) * quality / m) and not mis:
+            if lie == 'tee' and strokes == 1:
                 st.aces += 1
             sg_add('app', before, 0)
             break

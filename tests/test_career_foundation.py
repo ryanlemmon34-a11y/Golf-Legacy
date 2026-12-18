@@ -26,8 +26,9 @@ from golfsim.session import Session, StaleCursor, UnsupportedCareer    # noqa: E
 # This intentionally changes future AI simulation outcomes; coefficients and random draw sites
 # are unchanged. Recomputed from seed 11 / scale .05 (career_fixture.first_boundary), then
 # twelve advance_one_week calls. Pre-fix realism reference hashes remain documented in INTEGRATION.md.
-MAIN_SEASON1 = 'b9eeaa015d2f437b9c4d2518ca86e8f20b51a3f41811e686c9864b551258b6aa'
-MAIN_2028_W12 = '507d5fe46238ea772fd79455cdae4616e9ba316575a8dca112bd8b922a02f311'
+# Rebased after live scoring, shot dispersion and competition-only mental development.
+MAIN_SEASON1 = '416234a8c14de6fc9d1b1df0e16b40223a7507fa8cc0ea06ac908f11448ae39c'
+MAIN_2028_W12 = '4afb1904ea9310ce5d5cca82d70f561fdf77a917b4ed11a6e85e26deaa9a7f1d'
 
 REST = {'kind': 'rest'}
 POLICY = {'selected': 'accept', 'qualifying': 'skip'}
@@ -151,10 +152,10 @@ class Gates(unittest.TestCase):
     def test_the_ai_never_writes_the_human_plan(self):
         s = started()
         s.advance_career('next', op_key='a')
-        plan(s, (2028, 1), {1: {'kind': 'train', 'category': 'mental'}, 2: {'kind': 'train', 'category': 'putting'}})
+        plan(s, (2028, 1), {1: {'kind': 'train', 'category': 'long_game'}, 2: {'kind': 'train', 'category': 'putting'}})
         s.advance(1)                                                # block planning ran for everyone
         gid = s.season.career.golfer_id
-        self.assertEqual(s.season.plans[gid], {1: ('train', 'mental'), 2: ('train', 'putting'), 3: ('rest', None),
+        self.assertEqual(s.season.plans[gid], {1: ('train', 'long_game'), 2: ('train', 'putting'), 3: ('rest', None),
                                                4: ('rest', None)})
         s.close()
 

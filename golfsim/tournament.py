@@ -1,19 +1,86 @@
-"""A compact 72-hole stroke-play event for balance testing.
-
-This is a test harness, not the final tournament engine: pressure is set from
-each golfer's position at the START of a round (cut-line battle on Friday,
-contention on Sunday) instead of from a live tee-sheet leaderboard. The full
-world simulation will reuse the chronological tee-time model from v0.13.
-"""
-from __future__ import annotations
-
-from .engine import Conditions, WeekForm, play_round, play_hole, pin_sheet, Player, RoundStats, HoleState
+"""Stroke and match play with shared pins, staggered tee times and live pressure."""
+from bisect import bisect_left, insort
+from .engine import Conditions, WeekForm, play_hole, pin_sheet, Player, RoundStats, HoleState
 
 
-def _pressure_fn(level_front, level_back):
-    def fn(i, _to_par):
-        return level_back if i >= 9 else level_front
-    return fn
+def tee_groups(field, totals, rd, cut_after, rng):
+    """Draw early threesomes. After the cut (or on a no-cut Sunday), leaders go last."""
+    order = list(field)
+    if rd == 1 or (cut_after and rd <= cut_after):
+        rng.shuffle(order)
+    else:
+        order.sort(key=lambda g: totals[id(g)], reverse=True)
+    size = 2 if rd > 1 and (cut_after is None or rd > cut_after) else 3
+    # Keep the final group full. Avoid a lone starter in a field of threesomes.
+    first = len(order) % size
+    if first == 1 and size == 3 and len(order) >= 4:
+        yield order[:2]
+        order = order[2:]
+        first = 2
+    if first:
+        yield order[:first]
+    for i in range(first, len(order), size):
+        yield order[i:i + size]
+
+
+def live_pressure(score, lead, line, hole, final, prestige, opening=False):
+    """All scores relative to par. A scheduled cut only matters when someone can miss it."""
+    gap = score - lead
+    if final:
+        contention = max(0., 1 - max(0, gap - 1) / (5 if hole >= 15 else 7))
+        load = (0.32 + 0.68 * (hole / 17) ** 2) * contention
+    elif line is not None:
+        load = (0.10 + 0.45 * (hole / 17) ** 2) * max(0., 1 - abs(score - line) / 4)
+    elif not opening:
+        load = 0.28 * max(0., 1 - gap / 5)
+    else:
+        load = 0.
+    if opening:
+        load *= min(1., hole / 9)
+    return prestige * load
+
+
+def _live_round(alive, course, rng, cond, caddies, rd, forms, pins, totals,
+                cut_after, cut_top, final, prestige):
+    # Three clock ticks per hole, groups start two ticks apart. At a shared tick
+    # publish all scores together, so player order cannot impart future knowledge.
+    groups = list(tee_groups(alive, totals, rd, cut_after, rng))
+    relative = {id(g): totals[id(g)] - (rd - 1) * course.par for g in alive}
+    board = sorted(relative.values())
+    cut = rd == cut_after and not final and 0 < cut_top < len(alive)
+    active = {}
+    for tick in range(2 * len(groups) + 50):
+        changes = []
+        lead = board[0]
+        chase = board[1] if len(board) > 1 else lead
+        line = board[cut_top - 1] if cut else None
+        for j in range(max(0, (tick - 50) // 2), min(len(groups), tick // 2 + 1)):
+            elapsed = tick - 2 * j
+            if elapsed % 3 or elapsed > 51:
+                continue
+            i = elapsed // 3
+            hole = course.holes[i]
+            for g in groups[j]:
+                key = id(g)
+                if i == 0:
+                    active[key] = (Player(g, course, cond, caddies.get(key), rng, rd, forms[key]),
+                                   RoundStats(), HoleState())
+                pl, st, state = active[key]
+                score = relative[key]
+                pressure = live_pressure(score, lead, line, i, final, prestige, rd == 1)
+                if final and score == lead:
+                    pressure *= max(0.1, 1 - max(0, chase - lead - 1) / 5)
+                delta = play_hole(pl, hole, i, rng, st, pressure, state, pins[i]) - hole.par
+                if delta:
+                    changes.append((key, score, score + delta))
+                if i == 17:
+                    del active[key]
+                    st.to_par = st.score - course.par
+                    yield g, st
+        for key, old, new in changes:
+            board.pop(bisect_left(board, old))
+            insort(board, new)
+            relative[key] = new
 
 
 def play_event(field, course, rng, cut_top=65, prestige=1.0, cond_by_round=None, caddies=None,
@@ -33,26 +100,8 @@ def play_event(field, course, rng, cut_top=65, prestige=1.0, cond_by_round=None,
     for rd in range(1, rounds_n + 1):
         cond = (cond_by_round or {}).get(rd) or Conditions()
         pins = pin_sheet(course, cond, rng)          # one hole location per green, shared by the field
-        board = sorted(totals[id(g)] for g in alive)
-        leader = board[0] if board else 0
-        cut_est = board[min(cut_top, len(board)) - 1] if board else 0
-        for g in alive:
-            t = totals[id(g)]
-            pf = None
-            final = rd == rounds_n
-            if rd == 2 and cut_after == 2 and rounds_n > 2:
-                # After 18 holes the projected cut is fuzzy; golfers near it feel it late on.
-                if abs(t - cut_est) <= 2:
-                    pf = _pressure_fn(0.15, 0.45 * prestige)
-            elif rd == 3 and not final and t - leader <= 3:
-                pf = _pressure_fn(0.25 * prestige, 0.35 * prestige)
-            elif final and rd > 1:
-                gap = t - leader
-                if gap <= 3:
-                    pf = _pressure_fn(0.5 * prestige, 0.95 * prestige)
-                elif gap <= 6:
-                    pf = _pressure_fn(0.2 * prestige, 0.4 * prestige)
-            st = play_round(g, course, rng, cond, caddies.get(id(g)), rd, forms[id(g)], pf, pins)
+        for g, st in _live_round(alive, course, rng, cond, caddies, rd, forms, pins, totals,
+                                 cut_after, cut_top, rd == rounds_n, prestige):
             if on_round:
                 on_round(g, rd, st)
             totals[id(g)] += st.score
@@ -65,18 +114,20 @@ def play_event(field, course, rng, cut_top=65, prestige=1.0, cond_by_round=None,
     best = totals[id(board[0])]
     tied = [g for g in board if totals[id(g)] == best]
     playoff_holes = 0
-    playoff_pins = pin_sheet(course, Conditions(), rng)
+    playoff_pins = pins  # Same afternoon, same cups.
     # a playoff is played straight after the final round, in its weather (seasonal model; the classic model
     # played it in default conditions, kept for worlds that use it)
     last = (cond_by_round or {}).get(rounds_n)
     playoff_cond = last if last is not None and last.wind_from is not None else Conditions()
+    extra = {id(g): (Player(g, course, playoff_cond, caddies.get(id(g)), rng, rounds_n, forms[id(g)]),
+                     HoleState()) for g in tied} if len(tied) > 1 else {}
     while len(tied) > 1:
         idx = 17 if playoff_holes % 2 == 0 else 16
         hole = course.holes[idx]
         scores = {}
         for g in tied:
-            pl = Player(g, course, playoff_cond, caddies.get(id(g)), rng, rounds_n, forms[id(g)])
-            scores[id(g)] = play_hole(pl, hole, idx, rng, RoundStats(), 1.0 * prestige, HoleState(), playoff_pins[idx])
+            pl, state = extra[id(g)]
+            scores[id(g)] = play_hole(pl, hole, idx, rng, RoundStats(), prestige, state, playoff_pins[idx])
             if on_hole:
                 on_hole(g, idx, scores[id(g)], f'playoff hole {playoff_holes + 1}')
         low = min(scores.values())
@@ -107,7 +158,7 @@ def play_match(a, b, course, rng, holes=18, pressure=0.5, caddies=None, on_hole=
             pins = pin_sheet(course, cond, rng)   # both players play the same hole locations
         hole = course.holes[idx]
         remaining = holes - played
-        late = pressure * (1.4 if remaining <= 4 else 1.0)
+        late = pressure * (1.4 if remaining <= 4 and abs(up) <= 1 else 1.0)
         sa = play_hole(pls[id(a)], hole, idx, rng, RoundStats(), late, states[id(a)], pins[idx])
         sb = play_hole(pls[id(b)], hole, idx, rng, RoundStats(), late, states[id(b)], pins[idx])
         if on_hole:
@@ -154,8 +205,8 @@ def play_stroke_and_match(field, course, rng, stroke_holes=36, bracket=64, final
     for rd in range(1, stroke_rounds + 1):
         cond = cond_by_round.get(rd) or Conditions()
         pins = pin_sheet(course, cond, rng)       # shared by the whole stroke-play field
-        for g in field:
-            st = play_round(g, course, rng, cond, caddies.get(id(g)), rd, forms[id(g)], None, pins)
+        for g, st in _live_round(field, course, rng, cond, caddies, rd, forms, pins, totals,
+                                 stroke_rounds, bracket, False, 0.75):
             if on_round:
                 on_round(g, rd, st)
             totals[id(g)] += st.score

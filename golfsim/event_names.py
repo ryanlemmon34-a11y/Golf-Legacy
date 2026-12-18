@@ -1,7 +1,7 @@
 """Distinctive fictional names for the ordinary numbered events of a new (v3) calendar.
 
 v1 and v2 calendars keep their names ("Sunbelt Mini Tour Event 7"). A v3 calendar (new worlds only) gives each
-ordinary numbered event a place name instead: the town it is first played in, an optional course-style feature and a
+ordinary numbered event a stable name. Use towns only for fixed hosts. Rotating events use a landscape name and a
 suffix that fits the kind of event -- "Tucson Desert Classic", "Bergen Fjord Open", "Ames Collegiate". Only names
 change: series ids, weeks, venues, fields, the calendar's placement keys (Premier events and anchors keep their
 names) and every random draw are untouched. Deterministic from the calendar's own seed and the series ids, unique
@@ -46,6 +46,12 @@ def _town(city):
     return city.split(',')[0].strip()
 
 
+PATRONS = ("Silver", "Golden", "Emerald", "Sapphire", "Copper", "Amber", "Granite", "Crystal",
+           "Royal", "Grand", "Twin", "Crown", "High", "Blue", "Red", "White", "Black", "Diamond",
+           "Crescent", "Echo", "Falcon", "Eagle", "Sunset", "Sunrise", "Rainbow", "Hidden", "Windward",
+           "Heritage", "Summit", "Victory", "Liberty", "Pioneer", "Iron", "Horizon", "Sterling")
+
+
 def _place(s):
     for c in s.cities or ():
         t = _town(c)
@@ -66,6 +72,10 @@ def fictional_names(series, seed):
         suff = SUFFIXES[_kind(s)]
         tries = [f'{town} {rng.choice(suff)}'] + \
                 [f'{town} {f} {x}' for f in rng.sample(FEATURES, len(FEATURES)) for x in rng.sample(suff, len(suff))]
+        if len(s.cities) > 1 and s.venue_policy != 'fixed':
+            # Keep the series identity even when next year's city is different.
+            tries = (f'{prefix} {feature} {ending}' for prefix in rng.sample(PATRONS, len(PATRONS))
+                     for feature in rng.sample(FEATURES, len(FEATURES)) for ending in rng.sample(suff, len(suff)))
         name = next((t for t in tries if t not in taken), None)
         if name is None:                                   # (every combination used: the numbered name stays)
             continue

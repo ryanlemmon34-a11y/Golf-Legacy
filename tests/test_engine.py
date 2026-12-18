@@ -85,7 +85,7 @@ class SharedConditionsTests(unittest.TestCase):
             T.play_event(field, MID, random.Random(3), cut_top=20)
         finally:
             T.pin_sheet = real
-        self.assertEqual(len(calls), 4 + 1)          # one sheet per round (+ one for any playoff)
+        self.assertEqual(len(calls), 4)              # extra holes keep Sunday pins
         pins = pin_sheet(MID, Conditions(pin_difficulty=0.45), random.Random(1))
         self.assertEqual(len(pins), 18)
         for (x, y), h in zip(pins, MID.holes):

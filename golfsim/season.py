@@ -3879,8 +3879,11 @@ class Season:
                     acc[D.TRAIN_WEEKS + D.CATS.index(cat)] += 1
                     acc[D.COACHED] += g.id in self.staff.coach_of
                     acc[D.COACH_Q] += q
-                else:                                        # (rest, work or play: no coaching, no experience)
+                else:
+                    mentor = self.staff.coach(g.id) if act == 'play' else None
+                    support = (self.staff.coaching(g, 'mental', age, year)
+                               if mentor and mentor.speciality == 'mental' else 0.0)
                     D.develop_week(g, 'rest' if act == 'work' else act, age, cat, rounds, scale=scale, gain=False,
-                                   acc=acc)
+                                   acc=acc, mental_coaching=support)
             if act in ('train', 'play') and g.id in self.staff.coach_of:
                 self.staff.rel.add_work('coach', g.id, 1.0, year)        # a week actually worked together

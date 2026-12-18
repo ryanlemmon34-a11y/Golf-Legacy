@@ -447,7 +447,7 @@ class App:
             from golfsim.schedule import NEW_WORLD
             calendar = O.one(form, 'calendar') or NEW_WORLD
             if calendar != NEW_WORLD:                              # (the classic calendar is not offered for new worlds)
-                raise ValueError('New worlds play the current career calendar (v3).')
+                raise ValueError('New worlds play the current career calendar (v4).')
         except (ValueError, FileExistsError) as e:
             return ('err', esc(e))
 
@@ -655,8 +655,12 @@ class App:
     def library_page(self, q):
         worlds = WL.list_worlds(self.lib)
         engine, commit = WL.engine_now()
-        out = [f'<p>Worlds are folders in <code>{esc(self.lib)}</code>. This engine: <code>{esc(engine[:12])}</code> '
-               f'(commit <code>{esc((commit or "")[:10])}</code>). Saves: format {esc(O_session_format())}.</p>']
+        from clubhouse import feature
+        info = (f'<details class="build-info"><summary>Storage and engine details</summary>'
+                f'<p>Worlds are folders in <code>{esc(self.lib)}</code>. This engine: <code>{esc(engine[:12])}</code> '
+                f'(commit <code>{esc((commit or "")[:10])}</code>). Saves: format {esc(O_session_format())}.</p></details>')
+        out = [feature("Golf Legacy   /   Career & observer", "A world of golf",
+                       "Guide one golfer from the amateur ranks or follow the tours as generations come and go.")]
         rows = []
         for i in worlds:
             name = esc(i['name'])
@@ -701,12 +705,16 @@ class App:
                          esc(date), esc(seed if seed is not None else '—'), esc(i.get('start_year') or '—'), compat, state,
                          '<div class="filters">'
                          + ''.join(acts) + '</div>'])
-        out.append(O.table(['World', 'Date', 'Seed', 'Start', 'Compatibility', 'State', ''], rows) if rows else
-                   '<p class="muted">No worlds yet: create one below.</p>')
-        out.append('<p class="muted">Only worlds created and saved by this build can be continued. Any other save -- an '
-                   'earlier engine, an older save format or the classic calendar -- is listed as unsupported with its '
-                   'reasons: its published history can be browsed read-only and the folder copied, and nothing in it is '
-                   'changed or deleted.</p>')
+        out.append('<div class="launch"><section id="career-start"><small>01   /   Manager</small>')
+        out.append('<h2>Start a new career</h2><form method="post" action="/career/new" class="filters">'
+                   '<label>Name<input name="name" required placeholder="my career"></label>'
+                   '<label>Starting year<input name="start_year" type="number" min="1900" max="2200" value="2027"></label>'
+                   f'<label>Seed<input name="seed" type="number" min="0" max="2147483647" value="{random.randrange(1, 1000000)}">'
+                   '</label><button class="primary">New Career</button></form>'
+                   '<p class="muted">Creates a world, plays its first season under AI (a few minutes) so that the '
+                   'world\'s own rules create its first class of juniors, then lets you choose from up to ten existing golfers '
+                   'at the start of the second season. Nobody is added to the world for you.</p>')
+        out.append('</section><section id="observer-start"><small>02   /   Observer</small>')
         out.append('<h2>Create a world</h2><form method="post" action="/worlds/create" class="filters">'
                    '<label>Name<input name="name" required placeholder="my world"></label>'
                    '<label>Starting year<input name="start_year" type="number" min="1900" max="2200" value="2027"></label>'
@@ -718,14 +726,14 @@ class App:
                    'A new seed is suggested each time; type an earlier world’s seed (shown in the library) to make that '
                    'world again. The whole world is generated: every nation, golfer, coach and caddie. Every new world '
                    'plays the current career calendar with sequential US college qualifiers (majors in weeks 15, 20, 25 and 30).</p>')
-        out.append('<h2>Start a new career</h2><form method="post" action="/career/new" class="filters">'
-                   '<label>Name<input name="name" required placeholder="my career"></label>'
-                   '<label>Starting year<input name="start_year" type="number" min="1900" max="2200" value="2027"></label>'
-                   f'<label>Seed<input name="seed" type="number" min="0" max="2147483647" value="{random.randrange(1, 1000000)}">'
-                   '</label><button class="primary">New Career</button></form>'
-                   '<p class="muted">Creates a world, plays its first season under AI (a few minutes) so that the '
-                   'world\'s own rules create its first class of juniors, then lets you choose from up to ten existing golfers '
-                   'at the start of the second season. Nobody is added to the world for you.</p>')
+        out.append('</section></div><h2>Saved worlds</h2>')
+        out.append(O.table(['World', 'Date', 'Seed', 'Start', 'Compatibility', 'State', ''], rows) if rows else
+                   '<p class="muted">Your worlds will appear here after creation.</p>')
+        out.append('<p class="muted">Only worlds created and saved by this build can be continued. Any other save -- an '
+                   'earlier engine, an older save format or the classic calendar -- is listed as unsupported with its '
+                   'reasons: its published history can be browsed read-only and the folder copied, and nothing in it is '
+                   'changed or deleted.</p>')
+        out.append(info)
         trash = WL.trashed(self.lib)
         if trash:
             out.append('<h2>Removed worlds (trash)</h2>' + O.table(['World', 'Removed', 'Size', ''], [

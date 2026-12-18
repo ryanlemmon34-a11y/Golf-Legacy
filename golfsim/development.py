@@ -4,7 +4,7 @@ Every attribute has a hidden **ceiling** (the most it can reach; together they m
 potential). Each week a golfer does one thing, and it moves their attributes toward their ceilings:
 
     train a category   the category's attributes grow fastest (physical, long game, short game,
-                       putting or mental); coachability makes training count for more
+                       or putting); coachability makes training count for more
     play a tournament  every skill grows a little, the mental game most; the further a golfer is from
                        their potential (the more raw), the more a tournament teaches them
     rest               no skill growth, but fatigue recovers fully
@@ -60,7 +60,7 @@ DECIMALS = [2] * 25 + [3] * 5 + [0] * 6 + [2] * 4    # as archived: enough for t
 BASE_TRAIN = 0.016          # share of the gap closed per week of training (before learning rate)
 BASE_PLAY = 0.008           # per tournament (four rounds), on every non-physical attribute
 MENTAL_PLAY = 1.6           # competition teaches the mental game most
-MENTAL_TRAIN = 0.6          # the mental game is harder to train away from competition
+MENTAL_TRAIN = 0.0          # only competitive play and experience build mental skills
 MATURING = 0.004            # physical growth per week for teenagers, without training
 
 # What only competition can really teach: pressure handling, judgement on the course and tournament
@@ -141,7 +141,7 @@ def note(acc, src, k, d):
 
 
 def develop_week(g, activity, age, category=None, rounds=0.0, coach=0.3, scale=1.0, experience=1.0, gain=True,
-                 acc=None):
+                 acc=None, mental_coaching=0.0):
     """Apply one week of development. activity: 'train', 'play' or 'rest' (a paid work week counts as
     rest). `scale` shrinks training for golfers with a full-time job; `experience` (0-1, from recent
     competitive rounds) limits what training can do for the competitive attributes. Returns overall
@@ -181,7 +181,7 @@ def develop_week(g, activity, age, category=None, rounds=0.0, coach=0.3, scale=1
             if gap > 0:
                 old.setdefault(k, a[k])
                 was = a[k]
-                a[k] = min(99.0, a[k] + k_play * gap * (MENTAL_PLAY if cat == 'mental' else 1.0))
+                a[k] = min(99.0, a[k] + k_play * gap * (MENTAL_PLAY * (1 + 0.10 * mental_coaching) if cat == 'mental' else 1.0))
                 if acc is not None:
                     note(acc, 2, k, a[k] - was)
     return _gain(a, old) if gain else None
@@ -285,7 +285,7 @@ def choose_category(g, rng, insight=0.0, gaps=None):
     for cat, ks in CATEGORIES.items():
         gain = sum(OVERALL_WEIGHTS[k] * (gaps[k] if gaps is not None else perceived_gap(g, k, insight)) for k in ks)
         if cat == 'mental':
-            gain *= MENTAL_TRAIN
+            continue
         scores[cat] = gain
     noise = 0.25 + 0.75 * (1 - max(judgement(g), insight))
     top = max(scores.values()) or 1.0
